@@ -1,5 +1,5 @@
 import { DT } from '../../constants';
-import { playerBody, type Player } from '../../player';
+import { cameFromAbove, playerBody, rebound, type Player } from '../../player';
 import { overlaps, type Body } from '../../terrain';
 import type { VerminDef, VerminKind } from '../def';
 import { corridorFloor, floorSpan, MAINS_X } from '../layout';
@@ -28,8 +28,6 @@ export const CHEW_SECONDS = 1.5;
 export const IGNORE_SECONDS = 3;
 /** How close to a floor edge the middle of a vermin gets. */
 const EDGE_MARGIN = 20;
-/** Rebound of a player who lands on one: a low hop. */
-const BOUNCE_SPEED = 220;
 
 export interface Vermin {
   kind: VerminKind;
@@ -139,13 +137,11 @@ export function electrocute(state: HouseState, v: Vermin): HouseEvent[] {
 
 /** Whether the player has just come down on it, rather than walked into it. */
 export function landsOn(player: Player, v: Vermin): boolean {
-  const top = v.y - VERMIN[v.kind].h;
-  const wasAbove = player.y - player.vy * DT <= top;
-  return player.mode === 'air' && wasAbove && overlaps(playerBody(player), verminBody(v));
+  return cameFromAbove(player, v.y - VERMIN[v.kind].h) && overlaps(playerBody(player), verminBody(v));
 }
 
-/** The player rebounds from `v`. The height he fell from still counts. */
+/** The player rebounds from `v`. */
 export function bounce(player: Player, v: Vermin): HouseEvent {
-  player.vy = -BOUNCE_SPEED;
+  rebound(player);
   return { type: 'stomped', kind: v.kind, x: v.x, y: v.y };
 }

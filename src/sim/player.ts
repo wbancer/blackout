@@ -25,10 +25,13 @@ const LADDER_REACH = 30;
 /** How far from a floor left/right still leads off a ladder. */
 const STEP_OFF_REACH = 24;
 
+/** Rebound from whatever the player lands on: a low hop. */
+const BOUNCE_SPEED = 220;
+
 /** Two storeys plus a jump at the start; the margin covers the jump. */
 const MAX_SAFE_FALL = 2 * STOREY + JUMP_APEX + 30;
 
-export type DeathCause = 'fall' | 'rats' | 'spider' | 'spark';
+export type DeathCause = 'fall' | 'rats' | 'spider' | 'spark' | 'croc' | 'creature';
 
 export interface Player {
   /** Centre of the feet. */
@@ -50,7 +53,7 @@ export interface Player {
   /** Seconds left in which the last jump press is still honoured. */
   jumpBuffer: number;
   jumpHeld: boolean;
-  /** Jumps off a ladder always go the full distance: a short one would miss the house. */
+  /** The jump goes on even without Space: off a ladder, where a short one would miss the house, and off a springboard. */
   fullJump: boolean;
   /** Set on leaving a ladder until Up and Down are released, so that a held key does not grab it again. */
   ladderLock: boolean;
@@ -80,6 +83,21 @@ export const canStand = (p: Player, terrain: Terrain): boolean => !isBlocked(ter
 
 export const approach = (value: number, target: number, maxChange: number) =>
   value < target ? Math.min(value + maxChange, target) : Math.max(value - maxChange, target);
+
+/** Whether he has just come down past a height, rather than walked in below it. */
+export const cameFromAbove = ({ mode, y, vy }: Player, height: number): boolean => mode === 'air' && y - vy * DT <= height;
+
+/** Sends him up again. The height he fell from still counts. */
+export function rebound(p: Player): void {
+  p.vy = -BOUNCE_SPEED;
+  p.fullJump = false;
+}
+
+/** The same, but as high above `floor` as a jump from there would take him. */
+export function reboundFully(p: Player, floor: number): void {
+  p.vy = -Math.sqrt(2 * GRAVITY * (JUMP_APEX - (floor - p.y)));
+  p.fullJump = true;
+}
 
 /** Advances the player by one DT, in place. */
 export function stepPlayer(p: Player, input: Input, terrain: Terrain): void {

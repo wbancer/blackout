@@ -41,6 +41,34 @@ function drawLamp(g: Graphics, top: number) {
   g.roundRect(13, top + 2, 5, 9, 2.5).fill(0xfffbe0);
 }
 
+/** Seconds until the cap lies still. */
+const CAP_FALLS = 0.55;
+
+/** All that is left of him after a bite: his boots, and the cap that comes down beside them, so many seconds later. */
+export function drawLeftovers(g: Graphics, { x, y, facing }: Readonly<Player>, seconds: number): void {
+  const t = Math.min(1, seconds / CAP_FALLS);
+  g.clear();
+  g.position.set(x, y);
+  g.scale.x = facing;
+  g.rotation = 0;
+  g.pivot.set(0, 0);
+  for (const [dx, tilt] of [[-13, -0.12], [9, 0.1]] as const) {
+    g.save();
+    g.translateTransform(dx, 0);
+    g.rotateTransform(tilt);
+    g.roundRect(-7, -21, 13, 17, 3).fill(BOOTS).roundRect(-8, -9, 19, 9, 3).fill(BOOTS);
+    g.ellipse(-0.5, -21, 6, 2.5).fill(HAIR);
+    g.restore();
+  }
+  g.save();
+  // Up in an arch, turning over once, and down on the peak.
+  g.translateTransform(-34 * t, -16 - (PLAYER_H - 24) * (1 - t) - 150 * t * (1 - t));
+  g.rotateTransform(-2 * Math.PI * t - 0.25 * t);
+  drawCap(g, 0);
+  drawLamp(g, 0);
+  g.restore();
+}
+
 /** Redraws the electrician in his current pose; the origin of `g` is the centre of the feet. */
 export function drawPlayer(g: Graphics, player: Readonly<Player>, wiring: boolean, lamp = false): void {
   const { x, y, facing, mode, ducking, phase } = player;

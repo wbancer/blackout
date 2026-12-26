@@ -1,4 +1,5 @@
 import { SIM_HZ } from '../src/sim/constants';
+import { createRng } from '../src/sim/rng';
 import { COLUMN_W, HATCH_Y, type SewerLayout } from '../src/sim/sewer/layout';
 import { stepSewer, type SewerEvent, type SewerState } from '../src/sim/sewer/step';
 import { noInput, type Input } from '../src/sim/types';
@@ -14,6 +15,12 @@ function stepsToGoal(layout: SewerLayout): Map<Cell, number> {
     maps.set(layout, steps);
   }
   return steps;
+}
+
+/** Steps to the goal from where he is. */
+export function stepsLeft({ player, layout }: Readonly<SewerState>): number {
+  const distance = (c: Cell) => Math.abs(c.x - player.x) + Math.abs(c.y - player.y);
+  return [...stepsToGoal(layout)].reduce((a, b) => (distance(b[0]) < distance(a[0]) ? b : a))[1];
 }
 
 /** What a player who knows the shortest way would press now. */
@@ -43,9 +50,9 @@ export function sewerBotInput({ player, layout }: Readonly<SewerState>): Input {
 }
 
 /** Plays until the sewer is complete or the time is up; returns all events and the time it took. */
-export function crossSewer(state: SewerState, maxSeconds: number): { events: SewerEvent[]; seconds: number } {
+export function crossSewer(state: SewerState, maxSeconds: number, rng = createRng(1)): { events: SewerEvent[]; seconds: number } {
   const events: SewerEvent[] = [];
   let i = 0;
-  for (; i < maxSeconds * SIM_HZ && state.status === 'playing'; i++) events.push(...stepSewer(state, sewerBotInput(state)));
+  for (; i < maxSeconds * SIM_HZ && state.status === 'playing'; i++) events.push(...stepSewer(state, sewerBotInput(state), rng));
   return { events, seconds: i / SIM_HZ };
 }

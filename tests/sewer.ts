@@ -1,4 +1,10 @@
-import { buildSewer, STREET, type SewerLayout } from '../src/sim/sewer/layout';
+import { SIM_HZ } from '../src/sim/constants';
+import type { GameState } from '../src/sim/game';
+import { createPlayer } from '../src/sim/player';
+import { createRng } from '../src/sim/rng';
+import { buildSewer, COLUMN_W, STREET, tierFloor, type SewerLayout } from '../src/sim/sewer/layout';
+import { createSewer, stepSewer, type SewerEvent, type SewerState } from '../src/sim/sewer/step';
+import { noInput, type Input } from '../src/sim/types';
 
 /**
  * A small sewer of 10 columns with three houses: 1 above column 1 (the start), 2 above 5 and 3 above 8 (the goal).
@@ -15,3 +21,28 @@ export const smallSewer = (): SewerLayout =>
       { column: 4, top: 0, bottom: 2 },
     ],
   });
+
+export const columnX = (column: number) => (column + 0.5) * COLUMN_W;
+
+/** The small sewer, empty, with the player standing on a tier in the middle of a column. */
+export function standAt(column: number, tier: number, facing: 1 | -1 = 1): SewerState {
+  const layout = smallSewer();
+  const state: SewerState = { ...createSewer(1, 2, createRng(1), 0), layout, found: layout.walls.map(() => false) };
+  state.player = { ...createPlayer(columnX(column), tierFloor(tier)), mode: 'ground', facing };
+  return state;
+}
+
+/** The sewer that a game is in. */
+export function sewerOf({ stage }: GameState): SewerState {
+  if (stage.kind !== 'sewer') throw new Error('not in a sewer');
+  return stage;
+}
+
+/** Holds the keys for so long, or until something is the case. */
+export function run(state: SewerState, keys: Partial<Input>, seconds: number, until = () => false, rng = createRng(1)): SewerEvent[] {
+  const events: SewerEvent[] = [];
+  for (let i = 0; i < Math.round(seconds * SIM_HZ) && !until(); i++) events.push(...stepSewer(state, { ...noInput, ...keys }, rng));
+  return events;
+}
+
+export const types = (events: SewerEvent[]) => events.map((e) => e.type);

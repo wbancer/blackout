@@ -1,12 +1,35 @@
 import { Container, Graphics } from 'pixi.js';
+import type { Creature } from '../sim/sewer/creature';
+import type { Crocodile } from '../sim/sewer/crocodile';
 import { lampLight } from '../sim/sewer/lamp';
-import { COLUMN_W, tierFloor } from '../sim/sewer/layout';
+import { COLUMN_W, tierAt, tierFloor } from '../sim/sewer/layout';
 import { houseAtHatch, houseOverhead, type SewerState } from '../sim/sewer/step';
 import { createLabel, LINES, PLACE_X } from './bar';
 import { AMBER, CREAM } from './paint';
 
 /** How near to a wall he is told what to do about it. */
 const NEAR_WALL = 60;
+
+/** From here on a crocodile that comes towards him counts as near. */
+const NEAR_CROCODILE = 420;
+/** Soon enough to be read before the light falls on the egg. */
+const NEAR_EGG = 700;
+/** So long altogether he is told about eggs. */
+const HINT_SECONDS = 6;
+const CREATURE_NEAR = 700;
+
+/** What cannot wait. */
+function urgent({ player, crocodiles, creatures, bulbs }: SewerState): string | null {
+  if (player.mode === 'dead') return null;
+  const isHere = (y: number) => tierAt(y) === tierAt(player.y);
+  const comes = (thing: Crocodile | Creature, reach: number) => {
+    const ahead = (player.x - thing.x) * thing.facing;
+    return isHere(thing.y) && ahead > 0 && ahead < reach;
+  };
+  if (player.mode !== 'ladder' && creatures.some((c) => comes(c, CREATURE_NEAR))) return 'Duck!';
+  if (crocodiles.some((c) => comes(c, NEAR_CROCODILE))) return 'Crocodile! Take a run and jump over its jaws';
+  return bulbs.length > 0 ? 'Catch the bulb: extra life!' : null;
+}
 
 /** What the player needs to know right now. */
 function message(state: SewerState): string {
@@ -43,14 +66,22 @@ export function createSewerStatus() {
     return number;
   }) as [ReturnType<typeof createLabel>, ReturnType<typeof createLabel>];
 
+  let hintLeft = HINT_SECONDS;
+
+  function eggHint({ player, eggs }: SewerState, seconds: number): string | null {
+    if (hintLeft <= 0 || player.mode !== 'ground' || !eggs.some((e) => e.y === player.y && Math.abs(e.x - player.x) < NEAR_EGG)) return null;
+    hintLeft -= seconds;
+    return 'An egg: light it, if you dare';
+  }
+
   return {
     view,
     hints: 'Move: arrows    Jump: Space    Down: duck    Up/Down at a ladder: climb',
     /** Returns the message for the player. */
-    update(state: SewerState): string {
+    update(state: SewerState, seconds: number): string {
       key.text = String(state.layout.goal.number);
       house.text = String(houseOverhead(state).number);
-      return message(state);
+      return urgent(state) ?? eggHint(state, seconds) ?? message(state);
     },
   };
 }

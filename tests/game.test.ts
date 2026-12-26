@@ -7,9 +7,11 @@ import { corridorFloor, HATCH } from '../src/sim/house/layout';
 import { connect, disconnect, lay } from '../src/sim/house/wiring';
 import { RESPAWN_SECONDS } from '../src/sim/life';
 import { createPlayer } from '../src/sim/player';
+import { createBulb } from '../src/sim/sewer/bulb';
 import { noInput, type Input } from '../src/sim/types';
 import { botInput } from './bot';
 import { houseOf } from './house';
+import { sewerOf } from './sewer';
 import { sewerBotInput } from './sewer-bot';
 
 const house = (number: number): HouseDef => ({
@@ -233,8 +235,8 @@ describe('the sewer between two houses', () => {
   /** In the sewer under house 1, at the foot of the ladder to house 2. */
   function underHouse2(): GameState {
     const state = createGame([house(1), house(2), house(4)], 7, 0, 'sewer');
-    const { stage } = state;
-    if (stage.kind === 'sewer') Object.assign(stage.player, { x: stage.layout.goal.x });
+    const { player, layout } = sewerOf(state);
+    player.x = layout.goal.x;
     tap(state);
     return state;
   }
@@ -273,6 +275,19 @@ describe('the sewer between two houses', () => {
     expect(state.stage.protectedFor).toBeCloseTo(protectedFor, 1);
   });
 
+  it('has two crocodiles at first, and one more every time', () => {
+    const counts = HOUSES.slice(1).map((_, i) => sewerOf(createGame(HOUSES, 3, i, 'sewer')).crocodiles.length);
+    expect(counts).toEqual([2, 3, 4, 5]);
+  });
+
+  it('has bulbs, which are worth a life and 500 points', () => {
+    const state = underHouse2();
+    const { player, bulbs } = sewerOf(state);
+    bulbs.push(createBulb(player.x, player.y));
+    expect(types(tap(state))).toEqual(['bulbCaught']);
+    expect(state).toMatchObject({ lives: START_LIVES + 1, score: 500 });
+  });
+
   it('costs lives like a house, and the last one ends the game there', () => {
     const state = underHouse2();
     expect(types(die(state))).toEqual(['died']);
@@ -290,6 +305,12 @@ describe('all houses, enemies aside', () => {
 
   const play = ({ stage }: GameState) => (stage.kind === 'house' ? botInput(stage) : sewerBotInput(stage));
 
+  /** One step without crocodiles. */
+  const calmly = (state: GameState, input: Input) => {
+    if (state.stage.kind === 'sewer') state.stage.crocodiles = [];
+    return stepGame(state, input);
+  };
+
   /** Plays every house and the sewers between them, dying once on the way, wins, and starts again. */
   function record() {
     const state = createGame(peaceful, 1984);
@@ -297,7 +318,7 @@ describe('all houses, enemies aside', () => {
     const events: GameEvent[] = [];
     const press = (input: Input) => {
       inputs.push(input);
-      events.push(...stepGame(state, input));
+      events.push(...calmly(state, input));
     };
     // Up the ladder and off it, outwards: a deadly fall.
     while (houseOf(state).player.y > corridorFloor(0)) press({ ...noInput, up: true, right: houseOf(state).player.mode !== 'ladder' });
@@ -326,7 +347,7 @@ describe('all houses, enemies aside', () => {
 
   it('replay to exactly the same state from the same seed and inputs', () => {
     const replayed = createGame(peaceful, 1984);
-    expect(inputs.flatMap((input) => stepGame(replayed, input))).toEqual(events);
+    expect(inputs.flatMap((input) => calmly(replayed, input))).toEqual(events);
     expect(replayed).toEqual(state);
   });
 });

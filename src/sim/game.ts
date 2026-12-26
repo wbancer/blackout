@@ -10,12 +10,16 @@ export const START_LIVES = 6;
 /** How long Space is ignored once the game is over, so that a late jump does not skip the result. */
 export const GAME_OVER_LOCK = 0.7;
 
+/** In the first sewer. Each later one has one more. */
+export const FIRST_CROCODILES = 2;
+
 /** Points per event. For the exceptions see `pointsFor`. */
 const POINTS: Partial<Record<(HouseEvent | SewerEvent)['type'], number>> = {
   socketConnected: 10,
   corridorLive: 250,
   electrocuted: 100,
   tvCaught: 500,
+  bulbCaught: 500,
   houseComplete: 1000,
   sewerComplete: 500,
 };
@@ -70,7 +74,7 @@ export function createGame(houses: readonly HouseDef[], seed: number, startIndex
 
 /** The house at `index`, or the sewer from there to the next one. */
 const createStage = (houses: readonly HouseDef[], index: number, kind: Stage['kind'], rng: Rng): Stage =>
-  kind === 'house' ? createHouse(houses[index]!) : createSewer(houses[index]!.number, houses[index + 1]!.number, rng);
+  kind === 'house' ? createHouse(houses[index]!) : createSewer(houses[index]!.number, houses[index + 1]!.number, rng, FIRST_CROCODILES + index);
 
 /** Advances the game by one DT, in place, and returns what happened. */
 export function stepGame(state: GameState, input: Input): GameEvent[] {
@@ -90,11 +94,11 @@ export function stepGame(state: GameState, input: Input): GameEvent[] {
 
   const events: GameEvent[] = [];
   const { stage } = state;
-  for (const event of stage.kind === 'house' ? stepHouse(stage, input, state.rng) : stepSewer(stage, input)) {
+  for (const event of stage.kind === 'house' ? stepHouse(stage, input, state.rng) : stepSewer(stage, input, state.rng)) {
     events.push(event);
     state.score += pointsFor(event);
     if (event.type === 'died') state.lives--;
-    if (event.type === 'tvCaught') state.lives++;
+    if (event.type === 'tvCaught' || event.type === 'bulbCaught') state.lives++;
     if (event.type === 'houseComplete') {
       const last = state.houseIndex === state.houses.length - 1;
       state.status = last ? 'won' : 'houseComplete';

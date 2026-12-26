@@ -4,32 +4,15 @@ import { kill, PROTECTION_SECONDS, RESPAWN_SECONDS } from '../src/sim/life';
 import { createPlayer, playerBody } from '../src/sim/player';
 import { chance, createRng, int } from '../src/sim/rng';
 import { HATCH_Y, tierFloor } from '../src/sim/sewer/layout';
-import { createSewer, houseOverhead, stepSewer, type SewerEvent, type SewerState } from '../src/sim/sewer/step';
+import { createSewer, houseOverhead, stepSewer } from '../src/sim/sewer/step';
 import { isBlocked } from '../src/sim/terrain';
 import { noInput, type Input } from '../src/sim/types';
-import { smallSewer } from './sewer';
+import { columnX, run, smallSewer, standAt, types } from './sewer';
 import { crossSewer } from './sewer-bot';
-
-const columnX = (column: number) => (column + 0.5) * 240;
-
-/** The small sewer, with the player standing on a tier in the middle of a column. */
-function standAt(column: number, tier: number, facing: 1 | -1 = 1): SewerState {
-  const layout = smallSewer();
-  const state: SewerState = { ...createSewer(1, 2, createRng(1)), layout, found: layout.walls.map(() => false) };
-  state.player = { ...createPlayer(columnX(column), tierFloor(tier)), facing };
-  return state;
-}
-
-function run(state: SewerState, keys: Partial<Input>, seconds: number, until = () => false): SewerEvent[] {
-  const events: SewerEvent[] = [];
-  for (let i = 0; i < Math.round(seconds * SIM_HZ) && !until(); i++) events.push(...stepSewer(state, { ...noInput, ...keys }));
-  return events;
-}
-const types = (events: SewerEvent[]) => events.map((e) => e.type);
 
 describe('a new sewer', () => {
   it('starts at the foot of the first ladder with no wall found', () => {
-    const state = createSewer(2, 4, createRng(3));
+    const state = createSewer(2, 4, createRng(3), 0);
     const { layout, player, found } = state;
     expect(state).toMatchObject({ kind: 'sewer', status: 'playing', respawnIn: 0, protectedFor: 0 });
     expect(player).toMatchObject(layout.start);
@@ -111,7 +94,7 @@ describe('houses', () => {
   });
 
   it('tell where he is: the nearest one overhead', () => {
-    const { houses } = createSewer(2, 4, createRng(1)).layout;
+    const { houses } = createSewer(2, 4, createRng(1), 0).layout;
     const at = (x: number) => houseOverhead({ player: createPlayer(x, 0), layout: { ...smallSewer(), houses } }).number;
     expect([houses[0]!.x, houses[0]!.x + 2300, houses[0]!.x + 2500, houses[2]!.x + 300].map(at)).toEqual([2, 2, 3, 4]);
   });
@@ -139,7 +122,7 @@ it('returns a dead player to the last safe spot, protected, with all he has foun
 
 it.each([[1, 2], [2, 4], [4, 5], [5, 7]])('someone who knows the way gets from house %i to house %i unharmed', (from, to) => {
   for (let seed = 1; seed <= 10; seed++) {
-    const { events } = crossSewer(createSewer(from, to, createRng(seed)), 120);
+    const { events } = crossSewer(createSewer(from, to, createRng(seed), 0), 120);
     expect(types(events).filter((t) => t !== 'wallFound')).toEqual(['sewerComplete']);
     expect(events.length).toBeGreaterThan(5);
   }
@@ -147,7 +130,7 @@ it.each([[1, 2], [2, 4], [4, 5], [5, 7]])('someone who knows the way gets from h
 
 it.each([1, 2, 3, 4, 5, 6])('nothing goes wrong with random keys (%i)', (seed) => {
   const rng = createRng(seed);
-  const state = createSewer(2, 4, rng);
+  const state = createSewer(2, 4, rng, 0);
   let input: Input = noInput;
   for (let i = 0, left = 0; i < 120 * SIM_HZ && state.status === 'playing'; i++) {
     if (left-- <= 0) {
@@ -155,7 +138,7 @@ it.each([1, 2, 3, 4, 5, 6])('nothing goes wrong with random keys (%i)', (seed) =
       const right = chance(rng, 0.55);
       input = { left: !right, right, up: chance(rng, 0.4), down: chance(rng, 0.3), jump: chance(rng, 0.3), wire: chance(rng, 0.5) };
     }
-    const events = stepSewer(state, input);
+    const events = stepSewer(state, input, rng);
     const { player, layout } = state;
     expect(types(events)).not.toContain('died');
     expect(player.x).toBeGreaterThanOrEqual(20);

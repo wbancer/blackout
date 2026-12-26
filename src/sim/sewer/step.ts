@@ -3,6 +3,10 @@ import { createLife, kill, rememberSafe, stepRespawn, type Life, type LifeEvent 
 import { stepPlayer } from '../player';
 import type { Rng } from '../rng';
 import type { Input } from '../types';
+import { stepBulbs, type Bulb } from './bulb';
+import { stepCreatures, type Creature } from './creature';
+import { placeCrocodiles, stepCrocodile, type Crocodile } from './crocodile';
+import { stepEggs, type Egg } from './egg';
 import { generateSewer } from './generate';
 import { lampLight } from './lamp';
 import { buildSewer, HATCH_Y, type SewerLayout, type StreetHouse } from './layout';
@@ -13,6 +17,12 @@ export interface SewerState extends Life {
   status: 'playing' | 'complete';
   /** For each wall whether the lamp has ever shone on it. */
   found: boolean[];
+  /** Each is changed in place, so it can be recognised from step to step. */
+  crocodiles: Crocodile[];
+  eggs: Egg[];
+  /** What the eggs have turned into. */
+  bulbs: Bulb[];
+  creatures: Creature[];
 }
 
 export type SewerEvent =
@@ -21,12 +31,29 @@ export type SewerEvent =
   | { type: 'wallFound'; wall: number; x: number; y: number }
   /** He has climbed up to a house that his key does not fit. */
   | { type: 'gateLocked'; number: number; x: number; y: number }
+  /** The player has landed on the back of a crocodile, and rebounds. */
+  | { type: 'bounced'; x: number; y: number }
+  | { type: 'eggLaid'; x: number; y: number }
+  | { type: 'hatched'; x: number; y: number; into: 'bulb' | 'creature' }
+  | { type: 'bulbCaught'; x: number; y: number }
+  /** It has flown into a wall. */
+  | { type: 'creatureGone'; x: number; y: number; facing: 1 | -1 }
   | { type: 'sewerComplete' };
 
-/** A new sewer from one building number to another. */
-export function createSewer(from: number, to: number, rng: Rng): SewerState {
+/** A new sewer from one building number to another, with so many crocodiles. */
+export function createSewer(from: number, to: number, rng: Rng, crocodiles: number): SewerState {
   const layout = buildSewer(generateSewer(from, to, rng));
-  return { kind: 'sewer', ...createLife(layout.start), layout, status: 'playing', found: layout.walls.map(() => false) };
+  return {
+    kind: 'sewer',
+    ...createLife(layout.start),
+    layout,
+    status: 'playing',
+    found: layout.walls.map(() => false),
+    crocodiles: placeCrocodiles(layout, crocodiles, rng),
+    eggs: [],
+    bulbs: [],
+    creatures: [],
+  };
 }
 
 type Place = Pick<SewerState, 'player' | 'layout'>;
@@ -40,9 +67,24 @@ export const houseAtHatch = ({ player, layout }: Place): StreetHouse | undefined
   player.mode === 'ladder' && player.y === HATCH_Y ? layout.houses.find((h) => h.x === player.x) : undefined;
 
 /** Advances the sewer by one DT, in place, and returns what happened. */
-export function stepSewer(state: SewerState, input: Input): SewerEvent[] {
+export function stepSewer(state: SewerState, input: Input, rng: Rng): SewerEvent[] {
   if (state.status === 'complete') return [];
-  if (state.player.mode === 'dead') return stepRespawn(state) ? [{ type: 'respawned' }] : [];
+  const events = state.player.mode === 'dead' ? comeBack(state) : stepElectrician(state, input);
+  if (events.some((e) => e.type === 'sewerComplete')) return events;
+  // These do not stop while the player is dead.
+  return [
+    ...events,
+    ...state.crocodiles.flatMap((croc) => stepCrocodile(state, croc, input, rng)),
+    ...stepCreatures(state),
+    ...stepBulbs(state),
+    ...stepEggs(state, rng),
+  ];
+}
+
+const comeBack = (state: SewerState): SewerEvent[] => (stepRespawn(state) ? [{ type: 'respawned' }] : []);
+
+/** The living player and his lamp. */
+function stepElectrician(state: SewerState, input: Input): SewerEvent[] {
   const { player, layout } = state;
   state.protectedFor = Math.max(0, state.protectedFor - DT);
   const from = houseAtHatch(state);

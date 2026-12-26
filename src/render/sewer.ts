@@ -223,10 +223,32 @@ function drawLadder(g: Graphics, { x, top, bottom }: Ladder) {
   g.stroke({ width: 5, color: LADDER });
 }
 
-/** Solid wall of red bricks. */
+/** Rows of bricks that the gap for the crocodiles takes away, and its height: just enough for them. */
+const GAP_ROWS = 3;
+export const GAP_H = GAP_ROWS * BRICK_H;
+const GAP_SPRING = 24;
+/** Width of the stones on both sides of it. */
+const JAMB_W = 5;
+
+/** The edge of the gap, up from the floor on the left and down again on the right. */
+function lineRoundGap(g: Graphics, x: number, floor: number) {
+  const [left, right, top] = [x + JAMB_W, x + WALL_W - JAMB_W, floor - GAP_H - 2];
+  return g.lineTo(left, floor).lineTo(left, floor - GAP_SPRING).bezierCurveTo(left, top, right, top, right, floor - GAP_SPRING).lineTo(right, floor);
+}
+
+/** What is seen through the gap in a wall that he has found. Goes behind the crocodiles. */
+export function drawGap(g: Graphics, { x, y, h }: Rect) {
+  const floor = y + h;
+  g.rect(x, floor - GAP_H, WALL_W, GAP_H).fill(HOLE);
+}
+
+/** Solid wall of red bricks, with a low gap for the crocodiles. */
 export function drawWall(g: Graphics, { x, y, h }: Rect) {
-  g.rect(x, y, WALL_W, h).fill(0xd8c3ae);
-  for (let row = 0; row < BRICK_ROWS; row++) {
+  const floor = y + h;
+  g.rect(x, y, WALL_W, h - GAP_H).fill(0xd8c3ae);
+  lineRoundGap(g.moveTo(x, floor), x, floor).lineTo(x + WALL_W, floor).lineTo(x + WALL_W, floor - GAP_H).lineTo(x, floor - GAP_H).closePath();
+  g.fill(STONE).stroke({ width: 2, color: STONE_DARK });
+  for (let row = 0; row < BRICK_ROWS - GAP_ROWS; row++) {
     const top = y + row * BRICK_H;
     if (row % 2 === 0) g.rect(x + 1.5, top + 1.5, WALL_W - 3, BRICK_H - 3).fill(0xb5492f);
     else g.rect(x + 1.5, top + 1.5, WALL_W / 2 - 3, BRICK_H - 3).rect(x + WALL_W / 2 + 1.5, top + 1.5, WALL_W / 2 - 3, BRICK_H - 3).fill(0xc95a38);
@@ -235,8 +257,10 @@ export function drawWall(g: Graphics, { x, y, h }: Rect) {
 
 /** What he remembers of a wall. */
 export function drawWallOutline(g: Graphics, { x, y, h }: Rect) {
-  g.rect(x, y, WALL_W, h).fill({ color: 0xd9825f, alpha: 0.16 });
-  for (let row = 1; row < BRICK_ROWS; row++) g.moveTo(x + 3, y + row * BRICK_H).lineTo(x + WALL_W - 3, y + row * BRICK_H);
+  const floor = y + h;
+  const shape = () => lineRoundGap(g.moveTo(x + 1, floor), x, floor).lineTo(x + WALL_W - 1, floor).lineTo(x + WALL_W - 1, y + 1).lineTo(x + 1, y + 1).closePath();
+  shape().fill({ color: 0xd9825f, alpha: 0.16 });
+  for (let row = 1; row <= BRICK_ROWS - GAP_ROWS; row++) g.moveTo(x + 3, y + row * BRICK_H).lineTo(x + WALL_W - 3, y + row * BRICK_H);
   g.stroke({ width: 1.5, color: 0xe59a78, alpha: 0.28 });
-  g.rect(x + 1, y + 1, WALL_W - 2, h - 2).stroke({ width: 2.5, color: 0xf0a884, alpha: 0.6 });
+  shape().stroke({ width: 2.5, color: 0xf0a884, alpha: 0.6 });
 }

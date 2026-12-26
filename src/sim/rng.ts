@@ -27,3 +27,9 @@ export function pick<T>(rng: Rng, items: readonly T[]): T {
   if (items.length === 0) throw new Error('pick: empty list');
   return items[int(rng, 0, items.length - 1)]!;
 }
+
+/** The same items in any order. */
+export function shuffled<T>(rng: Rng, items: readonly T[]): T[] {
+  const rest = [...items];
+  return items.map(() => rest.splice(int(rng, 0, rest.length - 1), 1)[0]!);
+}

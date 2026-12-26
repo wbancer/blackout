@@ -1,18 +1,27 @@
 import { Container, Graphics, type Renderer } from 'pixi.js';
 import { WORLD_W } from '../sim/constants';
+import { pointsFor } from '../sim/game';
+import { PLAYER_H } from '../sim/player';
+import { isOver } from '../sim/sewer/crocodile';
+import { isEggLit, type Egg } from '../sim/sewer/egg';
 import { lampLight, type Light } from '../sim/sewer/lamp';
 import { HATCH_Y, SEWER_H, STREET_Y, tierFloor, WALL_W } from '../sim/sewer/layout';
 import type { SewerState } from '../sim/sewer/step';
+import { drawBulb } from './actors/bulb';
+import { drawCreature, drawCreatureEyes } from './actors/creature';
+import { drawCrocodile, drawCrocodileEyes } from './actors/crocodile';
+import { drawEgg, drawEggSheen } from './actors/egg';
+import { createPictures } from './actors/pictures';
+import { BAR_H } from './bar';
 import { createCamera, createSideCamera } from './camera';
 import { createDarkness } from './darkness';
 import { createEffects } from './effects';
-import { BAR_H } from './bar';
 import { createMotion } from './motion';
 import { AMBER, createText, drawGlow, LIVE_GREEN } from './paint';
 import { createPlayerView } from './player-view';
 import type { Scene } from './scene';
+import { createTunnels, drawGap, drawWall, drawWallOutline, GAP_H, PIECE_W } from './sewer';
 import { createSky, createStreet, createStreetHouse } from './street';
-import { createTunnels, drawWall, drawWallOutline, PIECE_W } from './sewer';
 import { createWater } from './water';
 
 /** Masonry shown past both ends. */
@@ -20,6 +29,7 @@ const BEYOND = 70;
 /** Seconds in which a wall lights up or fades to an outline. */
 const FADE_SECONDS = 0.25;
 const BRICK_DUST = 0xe0a184;
+const LIZARD = 0xb6e04a;
 
 /** Everything that belongs to one sewer: tunnels, street, water, all that moves, the light, and the camera. */
 export function createSewerScene(state: SewerState, renderer: Renderer): Scene {
@@ -31,9 +41,23 @@ export function createSewerScene(state: SewerState, renderer: Renderer): Scene {
     return { view, left: i * PIECE_W, right: (i + 1) * PIECE_W };
   });
   const buildings = houses.map((h) => ({ view: createStreetHouse(h, h === goal), left: h.x - 330, right: h.x + 480 }));
+  /** Dark openings in the walls found so far. */
+  const gaps = new Graphics();
   const wallViews = walls.map(() => null as WallView | null);
   const water = createWater();
   const player = createPlayerView(true);
+  let light: Light | null = null;
+  const eggs = createPictures<Egg>((g, egg, t) => drawEgg(g, egg, t, light !== null && isEggLit(light, egg)));
+  const crocodiles = createPictures(drawCrocodile);
+  const creatures = createPictures(drawCreature);
+  const sheens = createPictures<Egg>((g, egg, t) => {
+    drawEggSheen(g, egg, t);
+    // Hidden by whoever is laying it.
+    g.visible = !state.crocodiles.some((croc) => isOver(croc, egg));
+  });
+  const crocodileEyes = createPictures(drawCrocodileEyes);
+  const creatureEyes = createPictures(drawCreatureEyes);
+  const bulbs = createPictures(drawBulb);
   const effects = createEffects();
   const darkness = createDarkness(renderer, state.layout);
   const lamp = new Graphics();
@@ -46,17 +70,18 @@ export function createSewerScene(state: SewerState, renderer: Renderer): Scene {
   /** Below the darkness, and above it. */
   const [level, bright] = [new Container(), new Container()];
   const found = new Container();
-  level.addChild(...pieces.map((p) => p.view), ...buildings.map((b) => b.view), water.view, player.view);
-  bright.addChild(water.glints, found, darkness.beam, lamp, invitation.view, effects.view);
+  level.addChild(...pieces.map((p) => p.view), ...buildings.map((b) => b.view), water.view, gaps, eggs.view, crocodiles.view, creatures.view, player.view);
+  bright.addChild(water.glints, found, sheens.view, crocodileEyes.view, creatureEyes.view, bulbs.view, darkness.beam, lamp, invitation.view, effects.view);
   const view = new Container();
   view.addChild(sky.view, level, darkness.dark, bright);
   const motion = createMotion();
   let time = 0;
 
   /** Draws the walls found so far, bright where the light falls. Nothing gives away the others. */
-  function showWalls(light: Light | null, seconds: number) {
+  function showWalls(seconds: number) {
     state.found.forEach((isFound, i) => {
       if (!isFound) return;
+      if (!wallViews[i]) drawGap(gaps, walls[i]!);
       const wall = (wallViews[i] ??= createWallView(walls[i]!, found));
       wall.update(light?.wall === i ? light : null, seconds);
     });
@@ -64,13 +89,34 @@ export function createSewerScene(state: SewerState, renderer: Renderer): Scene {
 
   return {
     view,
-    remember: () => motion.remember([state.player]),
+    remember: () => motion.remember([state.player, ...state.crocodiles, ...state.creatures]),
     react(event) {
       const { player: at } = state;
       switch (event.type) {
         case 'respawned':
+          level.addChild(player.view);
           side.snap(at.x);
           camera.snap(at.y);
+          break;
+        case 'died':
+          // His lamp is out, so he would hardly be seen in the dark.
+          bright.addChild(player.view);
+          if (event.cause === 'croc') effects.burst(at.x, at.y - 40, 0x2f6fe0, 22, 420);
+          if (event.cause === 'creature') effects.burst(at.x, at.y - 60, LIZARD, 20, 380);
+          break;
+        case 'bounced':
+          effects.burst(event.x, event.y, 0x9be07a, 10, 260);
+          break;
+        case 'hatched':
+          effects.burst(event.x, event.y - 18, 0xf7f0d2, 18, 360);
+          break;
+        case 'creatureGone':
+          effects.burst(event.x + event.facing * 20, event.y - 15, LIZARD, 16, 300);
+          break;
+        case 'bulbCaught':
+          effects.burst(event.x, event.y - 25, 0xffe066, 26, 480);
+          effects.popup(event.x, at.y - PLAYER_H - 20, '+1 life', LIVE_GREEN);
+          effects.popup(event.x, at.y - PLAYER_H - 20, `+${pointsFor(event)}`, AMBER);
           break;
         case 'wallFound':
           for (const up of [30, 85, 140]) effects.burst(event.x, event.y - up, BRICK_DUST, 7, 210);
@@ -91,8 +137,15 @@ export function createSewerScene(state: SewerState, renderer: Renderer): Scene {
       sky.scroll(side.x);
       for (const { view: part, left, right } of [...pieces, ...buildings]) part.visible = right > side.x && left < side.x + WORLD_W;
 
-      const light = lampLight(shown, state.layout);
-      showWalls(light, seconds);
+      light = lampLight(shown, state.layout);
+      showWalls(seconds);
+      eggs.update(state.eggs, motion, alpha, time);
+      sheens.update(state.eggs, motion, alpha, time);
+      crocodiles.update(state.crocodiles, motion, alpha, time);
+      crocodileEyes.update(state.crocodiles, motion, alpha, time);
+      creatures.update(state.creatures, motion, alpha, time);
+      creatureEyes.update(state.creatures, motion, alpha, time);
+      bulbs.update(state.bulbs, motion, alpha, time);
       water.update(side.x, time);
       player.update(state, shown);
       darkness.update(side.x, camera.y, light);
@@ -117,7 +170,7 @@ function createWallView(wall: SewerState['layout']['walls'][number], parent: Con
   drawWall(solid, wall);
   /** Darker towards the side that the light does not reach. */
   const shade = new Graphics();
-  for (let i = 0; i < 4; i++) shade.rect(wall.x + (i * WALL_W) / 4, wall.y, WALL_W / 4, wall.h).fill({ color: 0x120c1c, alpha: 0.13 * i });
+  for (let i = 0; i < 4; i++) shade.rect(wall.x + (i * WALL_W) / 4, wall.y, WALL_W / 4, wall.h - GAP_H).fill({ color: 0x120c1c, alpha: 0.13 * i });
   shade.pivot.x = shade.x = wall.x + WALL_W / 2;
   const lit = new Container();
   lit.addChild(solid, shade);

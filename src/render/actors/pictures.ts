@@ -2,7 +2,7 @@ import { Container, Graphics } from 'pixi.js';
 import type { Motion } from '../motion';
 
 /** One picture per thing, for as long as the thing is in the list. */
-export function createPictures<T extends { x: number; y: number; phase: number }>(
+export function createPictures<T extends { x: number; y: number }>(
   draw: (g: Graphics, thing: Readonly<T>, time: number) => void,
 ) {
   const view = new Container();

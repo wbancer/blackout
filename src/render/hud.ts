@@ -40,7 +40,7 @@ export function createHud() {
       houseStatus.view.visible = stage.kind === 'house';
       sewerStatus.view.visible = stage.kind === 'sewer';
       hints.text = stage.kind === 'house' ? houseStatus.hints : sewerStatus.hints;
-      status.text = stage.kind === 'house' ? houseStatus.update(stage, seconds) : sewerStatus.update(stage);
+      status.text = stage.kind === 'house' ? houseStatus.update(stage, seconds) : sewerStatus.update(stage, seconds);
       overlay.update(state);
     },
   };

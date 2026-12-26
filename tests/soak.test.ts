@@ -11,10 +11,16 @@ import type { HouseState } from '../src/sim/house/step';
 import { webHolding, WEBS_PER_CORRIDOR } from '../src/sim/house/web';
 import { createPlayer, playerBody } from '../src/sim/player';
 import { chance, createRng, int, range, type Rng } from '../src/sim/rng';
+import { CROC_LENGTH, JAWS_W } from '../src/sim/sewer/crocodile';
+import { creatureBody } from '../src/sim/sewer/creature';
+import { EGGS_AT_ONCE } from '../src/sim/sewer/egg';
+import { COLUMN_W, HATCH_Y, tierFloor } from '../src/sim/sewer/layout';
+import { createSewer, stepSewer, type SewerEvent, type SewerState } from '../src/sim/sewer/step';
 import { isBlocked } from '../src/sim/terrain';
 import { noInput, type Input } from '../src/sim/types';
 import { botInput, struggling } from './bot';
 import { houseOf } from './house';
+import { sewerBotInput, stepsLeft } from './sewer-bot';
 
 const MINUTES = 3;
 const SEEDS = Array.from({ length: 10 }, (_, i) => i + 1);
@@ -154,6 +160,95 @@ describe.each(HOUSES)('house $number with its enemies', { timeout: 60_000 }, (ho
     const again = inputs.flatMap((input) => {
       replayed.lives = 6;
       return stepGame(replayed, input);
+    });
+    expect(again).toEqual(events);
+    expect(replayed).toEqual(state);
+  });
+});
+
+/** What is wrong with the sewer, if anything. */
+function sewerProblems(state: SewerState): string[] {
+  const { player, crocodiles, eggs, bulbs, creatures, layout, safe, respawnIn, protectedFor } = state;
+  const { terrain, width } = layout;
+  const found: string[] = [];
+  const check = (ok: boolean, what: string, thing: object) => ok || found.push(`${what}: ${JSON.stringify(thing)}`);
+  const isFloor = (y: number) => [0, 1, 2, 3].some((tier) => tierFloor(tier) === y);
+
+  for (const thing of [player, ...crocodiles, ...eggs, ...bulbs, ...creatures, safe, { respawnIn, protectedFor }]) check(isFinite(thing), 'not a number', thing);
+  check(isBetween(player.x, 20, width - 20) && isBetween(player.y, HATCH_Y, tierFloor(3)), 'player out of bounds', player);
+  check(player.mode === 'ladder' || !isBlocked(terrain, playerBody(player)), 'player in a solid', player);
+  for (const croc of crocodiles) {
+    const nose = croc.x + (croc.facing * JAWS_W) / 2;
+    check([nose, nose - croc.facing * CROC_LENGTH].every((x) => isBetween(x, 0, width)) && isFloor(croc.y), 'crocodile out of bounds', croc);
+    check(crocodiles.every((c) => c === croc || c.y !== croc.y || Math.abs(c.x - croc.x) > 700), 'crocodiles too close', croc);
+  }
+  check(eggs.length <= EGGS_AT_ONCE, 'too many eggs', eggs);
+  for (const egg of eggs) {
+    check(isFloor(egg.y) && !isBlocked(terrain, { ...egg, halfW: 15, h: 30 }), 'egg in a wall', egg);
+    check(terrain.ladders.every((l) => Math.abs(l.x - egg.x) > 40), 'egg on a ladder', egg);
+  }
+  for (const thing of [...bulbs, ...creatures]) check(isBetween(thing.x, 0, width) && isBetween(thing.y, tierFloor(0) - 170, tierFloor(3)), 'out of bounds', thing);
+  for (const creature of creatures) check(!isBlocked(terrain, creatureBody(creature)), 'creature in a wall', creature);
+  return found;
+}
+
+describe.each([[1, 2, 2], [2, 4, 3], [4, 5, 4], [5, 7, 5]])('the sewer from house %i to house %i', { timeout: 60_000 }, (from, to, crocodiles) => {
+  /** Deaths in a row without getting any nearer to the goal. */
+  const MAX_DEATHS_IN_PLACE = 3;
+  type Event = SewerEvent & { into?: string; cause?: string };
+
+  function play(seed: number, who: 'bot' | 'monkey') {
+    const rng = createRng(seed);
+    const monkey = createMonkey(createRng(seed));
+    const events: Event[] = [];
+    const inputs: Input[] = [];
+    let state = createSewer(from, to, rng, crocodiles);
+    let nearest = Infinity;
+    let inPlace = 0;
+    for (let i = 0; i < MINUTES * 60 * SIM_HZ; i++) {
+      if (state.status === 'complete') {
+        state = createSewer(from, to, rng, crocodiles);
+        nearest = Infinity;
+      }
+      const { player, layout } = state;
+      if (who === 'monkey' && i % (10 * SIM_HZ) === 0 && player.mode !== 'dead') {
+        Object.assign(player, createPlayer((int(rng, 3, layout.width / COLUMN_W - 3) + 0.5) * COLUMN_W, tierFloor(int(rng, 0, 3))));
+      }
+      const input = who === 'bot' ? sewerBotInput(state) : monkey();
+      inputs.push(input);
+      const wrong: string[] = [];
+      for (const event of stepSewer(state, input, rng)) {
+        events.push(event);
+        if (event.type !== 'died' || who === 'monkey') continue;
+        const left = stepsLeft(state);
+        inPlace = left < nearest ? 1 : inPlace + 1;
+        nearest = Math.min(nearest, left);
+        if (inPlace > MAX_DEATHS_IN_PLACE) wrong.push('dies again and again');
+      }
+      wrong.push(...sewerProblems(state));
+      if (wrong.length > 0) throw new Error(`step ${i}: ${wrong.join('; ')}`);
+    }
+    return { state, events, inputs };
+  }
+  const has = (events: Event[], what: string) => events.some((e) => [e.type, e.into, e.cause].includes(what));
+
+  it('stays in order with a bot, which dies but gets on', () => {
+    const events = SEEDS.flatMap((seed) => play(seed, 'bot').events);
+    for (const what of ['sewerComplete', 'croc', 'eggLaid', 'creature']) expect(has(events, what), what).toBe(true);
+  });
+
+  it('stays in order with random keys', () => {
+    const events = SEEDS.flatMap((seed) => play(seed, 'monkey').events);
+    for (const what of ['croc', 'bounced', 'eggLaid', 'bulb', 'creature', 'creatureGone', 'bulbCaught']) expect(has(events, what), what).toBe(true);
+  });
+
+  it('replays to the same state', () => {
+    const { state, events, inputs } = play(5, 'bot');
+    const rng = createRng(5);
+    let replayed = createSewer(from, to, rng, crocodiles);
+    const again = inputs.flatMap((input) => {
+      if (replayed.status === 'complete') replayed = createSewer(from, to, rng, crocodiles);
+      return stepSewer(replayed, input, rng);
     });
     expect(again).toEqual(events);
     expect(replayed).toEqual(state);

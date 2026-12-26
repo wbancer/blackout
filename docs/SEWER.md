@@ -28,18 +28,28 @@ House complete → overlay, Space → sewer under that house → climb to the ho
 A cone of light from the helmet in the direction he faces, 420 long, plus a small glow around him. The rest is dim, not black: slabs, ladders, water, and crocodiles with glowing eyes stay recognisable, as they were in the original. Walls stop the light. [S/D]
 
 ## Crocodiles
-- 170 long, 44 high, speed 110, walk along one dry tier. Walls do not stop them: they have a low gap that only they fit through. [S]
-- **Only the jaws kill:** the front 55, touched from any side or from above. The rest is harmless to walk through. [S]
-- Meeting one head-on: a running jump clears the jaws with room to spare; a jump from standing does not. [D, follows from the numbers]
-- Overtaking one: landing on its back bounces, low by itself, as high as a full jump with Space held. That vaults over the jaws. [D]
-- Turn at the ends of their beat, or after 5-9 s, but only after standing still for 0.5 s, and never within 260 of the player. [D]
-- None within 700 of the start. 2 in the first sewer, about one more in each later one. [D]
+- 170 long, 44 high, speed 110, walk along one dry tier. Walls do not stop them: they have a low gap that only they fit through. [S] The gap is drawn only in walls already found; a wall not found yet shows nothing when one walks through it. [D]
+- **Only the jaws kill:** the front 55, touched from any side or from above. The rest is harmless to walk through. [S] They bite whoever has his *feet* between their floor and 36 above it, a bit less than they are high, which makes the jump fairer, so on a ladder he is safe above and below that, even with his head up on their tier. [D]
+- Meeting one head-on: a running jump with Space held clears the jaws if he takes off 31-151 before them, a window of 121 units or 295 ms. A jump straight up never does. A jump forwards from standing does as well (14-127, a whole second while it walks up to him), as he gets up to speed in the air. [D, measured; `tests/crocodile.test.ts` asserts at least 280 ms and 1 s]
+- Overtaking one: landing on its back bounces, low by itself, as high as a full jump with Space held: 90 above the floor, just below the ceiling. Pushing off like that makes the crocodile stop for 0.5 s, without which there is next to no moment from which the jump clears the jaws. That vaults over them, if he comes down on the front half of the back: take-off up to 52 behind the tail, 300 ms. Too early, and he comes down on the jaws. [D]
+- Turn at the ends of their beat, or after 5-9 s, but only after standing still for 0.5 s, and never within 260 of the player: they walk on until he is farther away, whatever tier he is on. Only at the closed ends of the sewer they have to. [D]
+- **They turn round their jaws:** those stay where they are and the body swings over to the other side. So the jaws never move faster than a crocodile walks, and cannot suddenly be on someone who stands behind the tail, not even at a closed end: they are then a body length (115) away from him, more than a second. Someone who stands *inside* the body there has the half second of the turn to leave. [D]
+- None within 700 of the start. 2 in the first sewer, one more in each later one. [D]
+- Placement: the sewer beyond those 700 is cut into as many stretches as there are crocodiles, one in each, neighbours on different tiers. Two on one tier are at least three stretches apart, so the player is never caught between two. Behind him, in the first 700, there are none. [D]
+- Stepping off a ladder: nobody is bitten by what he could not see. The eyes glow above the darkness on every tier, the screen shows about 600 or more to each side of him, which takes a crocodile 5 s, and what he sees stays true, as none turns within 260 of him while he climbs. [D]
 
 ## Eggs
-- When a crocodile passes through a wall within 800 of the player, there is a 50% chance that it leaves an egg, at most 3 at a time. [S; chance D]
-- An egg in the light for 0.6 s in all hatches: 35% a free life, 65% a flying creature. [S; numbers D]
+- When a crocodile passes through a wall within 800 of the player, there is a 50% chance that it leaves an egg, at most 3 at a time: for a fourth one the farthest from him goes. [S; chance D]
+- It lies on the floor 50 from the middle of the wall, on the side where the player is. Measured over 240 sewers he can get there within 6 steps of the maze in 60% of the cases, against 50% for the side the crocodile came from or went to. [D]
+- An egg in the light for 0.6 s in all hatches: 35% a free life, 65% a flying creature. [S; numbers D] The light passes over an egg less than about 180 in front of someone who stands (90 if he ducks). Walking over one does nothing. [D]
 - Free life: a floating light bulb, 8 s to catch it: a life and 500 points.
-- Creature: 0.5 s of cracking and wing-flapping, then it flies along the tier at the player at 320, at head height, and is gone. Kills on touch; ducking evades it, just as with bats. [S; ducking D]
+- Creature: 0.5 s of wing-flapping in which it does no harm, then it flies along the tier at the player at 320, its lowest edge 58 above the floor. Kills on touch; ducking (48) evades it, just as with bats. [S; ducking D]
+- Ducking within those 0.5 s always saves him, from wherever he has lit the egg. Where he cannot duck it takes no advantage of that: while he is in a jump it goes on flapping, and it passes by someone on a ladder. [D]
+- It ends at the first wall: a wall shelters from it just as it keeps the light from the egg. So it is always gone after a run of 4 columns at most. [D]
 
 ## Death
 As in houses: back at the last safe spot on a dry tier after 1 s, 2 s of protection. Causes: 'croc', 'creature', 'water'. Water kills in spite of protection, like a fall.
+
+After a bite he returns right behind the jaws, as these have walked on for a second. Should jaws stand on the safe spot, the protection covers him: a crocodile never stands still for longer than 0.5 s, and in 2 s he runs 600. [D]
+
+`npm run difficulty`, for a bot that knows the way and takes no notice of crocodiles: 0.6, 1.0, 1.1 and 1.6 deaths per sewer (1 to 2, 2 to 4, 4 to 5, 5 to 7).

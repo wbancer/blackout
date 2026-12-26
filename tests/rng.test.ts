@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chance, createRng, int, next, pick, range } from '../src/sim/rng';
+import { chance, createRng, int, next, pick, range, shuffled } from '../src/sim/rng';
 
 const draw = (rng: ReturnType<typeof createRng>, n: number) => Array.from({ length: n }, () => next(rng));
 
@@ -52,4 +52,10 @@ describe('rng', () => {
     expect(seen.size).toBe(3);
     expect(() => pick(rng, [])).toThrow();
   });
+});
+
+it('shuffled returns the same items in every order', () => {
+  const rng = createRng(9);
+  const orders = Array.from({ length: 200 }, () => shuffled(rng, [1, 2, 3]).join(''));
+  expect([...new Set(orders)].sort()).toEqual(['123', '132', '213', '231', '312', '321']);
 });
