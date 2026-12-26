@@ -107,6 +107,8 @@ describe('disconnecting', () => {
     expect(chewed.sockets[0]!.connected).toBe(false);
     expect(chewed.laid).toEqual(c.laid);
     expect(connect(chewed, 700, 'down').sockets[0]!.connected).toBe(true);
+    // Remembered, so that points are given only once.
+    expect(chewed.sockets.map((s) => s.everConnected)).toEqual([true, false]);
   });
 
   it('does nothing to a live corridor or an unconnected socket', () => {

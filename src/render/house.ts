@@ -1,9 +1,9 @@
 import { Container, Graphics } from 'pixi.js';
 import { WORLD_W } from '../sim/constants';
-import { corridorAt, corridorFloor, CORRIDOR_H, HATCH, HOUSE_LEFT, HOUSE_RIGHT, MAINS_X, ROOMS_LEFT, ROOMS_RIGHT, SLAB_H, type HouseLayout } from '../sim/house/layout';
+import { CABLE_H, corridorAt, corridorFloor, CORRIDOR_H, HATCH, HOUSE_LEFT, HOUSE_RIGHT, MAINS_X, ROOMS_LEFT, ROOMS_RIGHT, SLAB_H, type HouseLayout } from '../sim/house/layout';
 import { isExitOpen, type HouseState } from '../sim/house/step';
 import { socketInReach, type Corridor, type Socket } from '../sim/house/wiring';
-import { CABLE_H, drawCorridor, socketY } from './corridor';
+import { drawCorridor, socketY } from './corridor';
 import { AMBER, CABLE_LIVE, createText, drawGlow, LIVE_GREEN } from './paint';
 import { drawRoom } from './room';
 

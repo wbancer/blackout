@@ -454,6 +454,12 @@ describe('gap and falls', () => {
     expect(p).toEqual(dead);
   });
 
+  it('a player killed in mid-air falls to the floor, whatever is pressed', () => {
+    const p = { ...createPlayer(960, corridorFloor(2) + 10), mode: 'dead' as const };
+    run(p, world, { right: true, up: true, jump: true }, { seconds: 1 });
+    expect(p).toMatchObject({ x: 960, y: corridorFloor(3), mode: 'dead', deathCause: null, vy: 0 });
+  });
+
   it('the gap can be escaped by steering onto a block at full fall speed', () => {
     const p = createPlayer(960, corridorFloor(0));
     run(p, tall, {}, { until: () => p.y > corridorFloor(1) + 20 });

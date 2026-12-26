@@ -20,6 +20,8 @@ export const ROOMS_RIGHT = 1480;
 export const GAP_LEFT = 912;
 export const GAP_RIGHT = 1008;
 export const MAINS_X = [400, 1520] as const;
+/** Height of the cable above the corridor floor: just over the player's head. */
+export const CABLE_H = 95;
 /** The way out, in the basement floor. */
 export const HATCH = { x: 960, halfW: 44 };
 /** Outer walls of the house: every corridor floor ends here, just past the mains. */
@@ -45,6 +47,12 @@ export function corridorAt({ rows }: HouseShape, y: number): number | null {
     if (y <= corridorFloor(c) && y > corridorFloor(c) - CORRIDOR_H) return c;
   }
   return null;
+}
+
+/** Ends of the unbroken piece of corridor floor that contains x. */
+export function floorSpan({ rows, columns }: HouseShape, corridor: number, x: number): [left: number, right: number] {
+  if (columns === 1 || corridor === rows) return [HOUSE_LEFT, HOUSE_RIGHT];
+  return x < (GAP_LEFT + GAP_RIGHT) / 2 ? [HOUSE_LEFT, GAP_LEFT] : [GAP_RIGHT, HOUSE_RIGHT];
 }
 
 export function buildHouse({ rows, columns }: HouseShape): HouseLayout {

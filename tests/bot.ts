@@ -1,7 +1,9 @@
 import { corridorAt, corridorFloor, HATCH } from '../src/sim/house/layout';
 import { isExitOpen, stepHouse, type HouseEvent, type HouseState } from '../src/sim/house/step';
+import { webHolding } from '../src/sim/house/web';
 import { cellX, socketInReach } from '../src/sim/house/wiring';
 import { SIM_HZ } from '../src/sim/constants';
+import { createRng } from '../src/sim/rng';
 import { floorsAt } from '../src/sim/terrain';
 import { noInput, type Input } from '../src/sim/types';
 
@@ -49,11 +51,18 @@ export function botInput(state: Readonly<HouseState>): Input {
   return input;
 }
 
+/** The bot knows nothing of webs. Whoever is held presses Left and Right in turn, 8 times a second. */
+export function struggling(state: Readonly<HouseState>, input: Input, step: number): Input {
+  if (!webHolding(state)) return input;
+  const left = Math.floor((8 * step) / SIM_HZ) % 2 === 0;
+  return { ...input, left, right: !left };
+}
+
 /** Plays until the house is complete or the time is up; returns all events. */
-export function playHouse(state: HouseState, maxSeconds: number): HouseEvent[] {
+export function playHouse(state: HouseState, maxSeconds: number, rng = createRng(1)): HouseEvent[] {
   const events: HouseEvent[] = [];
   for (let i = 0; i < maxSeconds * SIM_HZ && state.status === 'playing'; i++) {
-    events.push(...stepHouse(state, botInput(state)));
+    events.push(...stepHouse(state, botInput(state), rng));
   }
   return events;
 }

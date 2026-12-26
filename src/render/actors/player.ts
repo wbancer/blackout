@@ -11,11 +11,33 @@ const BOOTS = 0x9a6638;
 
 /** Units walked or climbed per radian of limb swing: a full cycle every ~100 units. */
 const STRIDE = 16;
+/** Units carried per radian of swinging. */
+const SWAY = 45;
+/** Where he holds on to the claws of the bat, just over his cap. */
+const HANDS = -PLAYER_H - 8;
+
+/** Seen from the side; `top` is its top. */
+export function drawCap(g: Graphics, top: number): void {
+  g.roundRect(-12, top, 24, 11, 5).fill(CAP);
+  g.roundRect(6, top + 7, 15, 4, 2).fill(CAP);
+}
+
+/** Head and cap, seen from the side or (climbing) from behind; `top` is the top of the cap. */
+export function drawHead(g: Graphics, top: number, fromBehind = false): void {
+  g.circle(0, top + 14, 11).fill(fromBehind ? HAIR : SKIN);
+  if (fromBehind) {
+    g.roundRect(-12, top, 24, 11, 5).fill(CAP);
+    return;
+  }
+  drawCap(g, top);
+  g.circle(6, top + 15, 1.8).fill(HAIR);
+}
 
 /** Redraws the electrician in his current pose; the origin of `g` is the centre of the feet. */
 export function drawPlayer(g: Graphics, player: Readonly<Player>, wiring: boolean): void {
   const { x, y, facing, mode, ducking, phase } = player;
   const climbing = mode === 'ladder';
+  const carried = mode === 'carried';
   const hip = ducking ? -16 : -32;
   const shoulder = hip - (ducking ? 12 : 24);
   const idle = mode === 'ground' && player.vx === 0;
@@ -27,8 +49,13 @@ export function drawPlayer(g: Graphics, player: Readonly<Player>, wiring: boolea
   g.scale.x = facing;
   // Dead: lying on his back, which is 12 behind his feet, and centred on where he landed.
   const dead = mode === 'dead';
-  g.rotation = dead ? (-facing * Math.PI) / 2 : 0;
+  g.rotation = dead ? (-facing * Math.PI) / 2 : carried ? 0.16 * Math.sin(phase / SWAY) : 0;
   g.pivot.set(dead ? -12 : 0, dead ? -PLAYER_H / 2 : 0);
+  if (carried) {
+    // He swings from his hands.
+    g.pivot.y = HANDS;
+    g.y = y + HANDS;
+  }
 
   for (const side of [-1, 1]) {
     const legX = climbing ? side * 8 : side * 4 + side * swing * (idle ? 3 : 12);
@@ -43,9 +70,10 @@ export function drawPlayer(g: Graphics, player: Readonly<Player>, wiring: boolea
   for (const strapX of climbing ? [-7, 7] : [5]) g.moveTo(strapX, shoulder).lineTo(strapX, hip - 6);
   limb(4, STRAPS);
 
-  for (const side of climbing ? [-1, 1] : [1]) {
-    g.moveTo(climbing ? side * 11 : -1, shoulder + 5);
-    if (climbing) g.lineTo(side * 16, shoulder - 12 + side * swing * 10);
+  for (const side of climbing || carried ? [-1, 1] : [1]) {
+    g.moveTo(climbing || carried ? side * 11 : -1, shoulder + 5);
+    if (carried) g.lineTo(side * 17, shoulder - 14).lineTo(side * 9, HANDS);
+    else if (climbing) g.lineTo(side * 16, shoulder - 12 + side * swing * 10);
     // Wiring: the hand feeds the cable overhead.
     else if (wiring) g.lineTo(17, shoulder - 10).lineTo(15, -PLAYER_H - 8);
     else g.lineTo(3 - swing * (idle ? 2 : 11), hip + (ducking ? 2 : -2));
@@ -54,11 +82,5 @@ export function drawPlayer(g: Graphics, player: Readonly<Player>, wiring: boolea
 
   if (wiring) g.roundRect(9, -PLAYER_H - 20, 12, 12, 3).fill(CAP);
 
-  const top = -(ducking ? DUCK_H : PLAYER_H);
-  g.circle(0, top + 14, 11).fill(climbing ? HAIR : SKIN);
-  g.roundRect(-12, top, 24, 11, 5).fill(CAP);
-  if (!climbing) {
-    g.roundRect(6, top + 7, 15, 4, 2).fill(CAP);
-    g.circle(6, top + 15, 1.8).fill(HAIR);
-  }
+  drawHead(g, -(ducking ? DUCK_H : PLAYER_H), climbing);
 }

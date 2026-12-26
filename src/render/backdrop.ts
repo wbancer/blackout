@@ -1,4 +1,4 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, type FillGradient } from 'pixi.js';
 import { WORLD_H, WORLD_W } from '../sim/constants';
 import { chance, createRng, int, range } from '../sim/rng';
 import { verticalFade } from './paint';
@@ -10,11 +10,14 @@ const LAYERS = [
   { color: 0x0d1230, window: 0xd9a441, minH: 180, maxH: 480, minW: 80, maxW: 150 },
 ];
 
+let nightSky: FillGradient | undefined;
+
 /** Night sky and skyline behind a level of the given height. */
 export function createBackdrop(levelHeight: number) {
   const rng = createRng(1984);
   const view = new Container();
-  const sky = new Graphics().rect(0, 0, WORLD_W, WORLD_H).fill(verticalFade(0x070a1e, 1, 0x3a2f63, 1));
+  nightSky ??= verticalFade(0x070a1e, 1, 0x3a2f63, 1);
+  const sky = new Graphics().rect(0, 0, WORLD_W, WORLD_H).fill(nightSky);
   const city = new Graphics();
   const base = WORLD_H + (levelHeight - WORLD_H) * PARALLAX;
 
@@ -22,7 +25,7 @@ export function createBackdrop(levelHeight: number) {
     city.circle(range(rng, 0, WORLD_W), range(rng, 0, base - 500), range(rng, 0.8, 2.2));
   }
   city.fill({ color: 0xdfe6ff, alpha: 0.7 });
-  city.circle(1805, 300, 46).fill(0xf3ecd0).circle(1787, 288, 9).circle(1820, 316, 13).fill(0xdcd3b2);
+  city.circle(1805, 390, 46).fill(0xf3ecd0).circle(1787, 378, 9).circle(1820, 406, 13).fill(0xdcd3b2);
 
   for (const { color, window, minH, maxH, minW, maxW } of LAYERS) {
     for (let x = -20; x < WORLD_W; ) {

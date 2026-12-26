@@ -42,6 +42,8 @@ House → basement exit → sewer → next house → … → ending screen. [S]
 | Spider | Kills on touch; leaves near-invisible webs that tangle [S] | Live wire only; tap left/right to break webs [D] |
 | Spark | Runs along live wire and kills [S] | Duck with Down [D] |
 
+Exact numbers: [ENEMIES.md](ENEMIES.md).
+
 Introduced gradually: caterpillars in job 1, rats in 2, bats in 3, spiders in 4, sparks in 5, then faster mixes. [D]
 
 ### Sewer level

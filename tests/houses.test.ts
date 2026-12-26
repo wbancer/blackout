@@ -1,19 +1,60 @@
 import { describe, expect, it } from 'vitest';
-import { HOUSES } from '../src/data/houses';
-import { FURNISHING_W } from '../src/sim/house/def';
-import { buildHouse, corridorFloor, SLAB_H } from '../src/sim/house/layout';
+import { HOUSES, startIndexFrom } from '../src/data/houses';
+import { FURNISHING_W, type HouseDef } from '../src/sim/house/def';
+import { buildHouse, corridorFloor, ROOMS_LEFT, ROOMS_RIGHT, SLAB_H } from '../src/sim/house/layout';
 import { createHouse } from '../src/sim/house/step';
+import { createRng } from '../src/sim/rng';
 import { floorsAt } from '../src/sim/terrain';
 import { playHouse } from './bot';
+import { of, run } from './house';
 
 const LAMP_W = 60;
 /** Far enough apart that a socket is never confused with its neighbour. */
 const SOCKET_SPACING = 60;
 
-it('house 1 has one column, three rows and a TV', () => {
-  const house = HOUSES[0]!;
-  expect(house).toMatchObject({ number: 1, rows: 3, columns: 1 });
-  expect(house.rooms.flatMap((r) => r.appliances).filter((a) => a.kind === 'tv')).toHaveLength(1);
+const placed = ({ enemies }: HouseDef) => enemies.flatMap((e) => ('corridor' in e ? [e] : []));
+
+it('starts with house 1, and house 2 is the first with two columns', () => {
+  expect(HOUSES[0]).toMatchObject({ number: 1, rows: 3, columns: 1 });
+  expect(HOUSES[1]).toMatchObject({ number: 2, rows: 3, columns: 2 });
+});
+
+it.each([
+  ['', 0],
+  ['?house=1', 0],
+  ['?house=2', 1],
+  ['?house=3', 0],
+  ['?house=4', 2],
+  ['?house=7', 4],
+  ['?house=', 0],
+  ['?house=x', 0],
+])('the address "%s" starts at house index %i', (search, index) => {
+  expect(startIndexFrom(search)).toBe(index);
+});
+
+it('has the enemies that belong to the first houses', () => {
+  const kinds = HOUSES.map((h) => [...new Set(h.enemies.map((e) => e.kind))].sort());
+  expect(kinds).toEqual([
+    ['caterpillar'],
+    ['caterpillar', 'rat'],
+    ['bat', 'caterpillar', 'rat'],
+    ['bat', 'rat', 'spider'],
+    ['bat', 'caterpillar', 'rat', 'spark', 'spider'],
+  ]);
+  const rats = placed(HOUSES[1]!).filter((e) => e.kind === 'rat');
+  expect([0, 1, 2].map((c) => rats.filter((r) => r.corridor === c).length)).toContain(2);
+  for (const kind of ['bat', 'spark']) for (const h of HOUSES) expect(h.enemies.filter((e) => e.kind === kind).length).toBeLessThanOrEqual(1);
+});
+
+it('has five houses of different shapes', () => {
+  expect(HOUSES.map((h) => [h.number, h.columns, h.rows])).toEqual([[1, 1, 3], [2, 2, 3], [4, 1, 4], [5, 2, 3], [7, 2, 4]]);
+});
+
+it('is finished in house 1 by a scripted player who takes no notice of its enemies', () => {
+  const state = createHouse(HOUSES[0]!);
+  const events = playHouse(state, 240);
+  expect(state.status).toBe('complete');
+  expect(events.filter((e) => e.type === 'died')).toEqual([]);
 });
 
 describe.each(HOUSES)('house $number', (house) => {
@@ -25,6 +66,11 @@ describe.each(HOUSES)('house $number', (house) => {
       expect(lamps.length).toBeGreaterThan(0);
       expect(appliances.length).toBeGreaterThan(0);
     }
+  });
+
+  it('has exactly one TV and colours that differ from room to room', () => {
+    expect(house.rooms.flatMap((r) => r.appliances).filter((a) => a.kind === 'tv')).toHaveLength(1);
+    expect(new Set(house.rooms.map((r) => r.color)).size).toBe(house.rooms.length);
   });
 
   it('keeps everything inside its room and apart', () => {
@@ -52,8 +98,30 @@ describe.each(HOUSES)('house $number', (house) => {
     });
   });
 
-  it('can be finished by a scripted player', () => {
-    const state = createHouse(house);
+  it('places vermin above the basement, on a floor, and well away from where the player comes in', () => {
+    for (const { corridor, x } of placed(house)) {
+      expect(corridor).toBeGreaterThanOrEqual(0);
+      expect(corridor).toBeLessThan(house.rows);
+      expect(floorsAt(layout.terrain, x)).toContain(corridorFloor(corridor));
+      // He lands on the ledges outside the rooms.
+      expect(x).toBeGreaterThanOrEqual(ROOMS_LEFT + 200);
+      expect(x).toBeLessThanOrEqual(ROOMS_RIGHT - 200);
+    }
+  });
+
+  it('leaves a player who stays where he comes in, or at the ladder, in peace', () => {
+    for (const x of [120, 240]) {
+      for (let seed = 1; seed <= 5; seed++) {
+        const state = createHouse(house);
+        state.player.x = x;
+        expect(of('died', run(state, {}, 40, undefined, createRng(seed)))).toEqual([]);
+        expect(state.player).toMatchObject({ x, mode: 'ground' });
+      }
+    }
+  });
+
+  it('can be finished by a scripted player, enemies aside', () => {
+    const state = createHouse({ ...house, enemies: [] });
     const events = playHouse(state, 240);
     expect(state.status).toBe('complete');
     const count = (type: string) => events.filter((e) => e.type === type).length;

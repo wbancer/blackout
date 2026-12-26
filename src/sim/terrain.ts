@@ -36,6 +36,9 @@ export interface Body {
 const overlapsX = (b: Body, x1: number, x2: number) => b.x + b.halfW > x1 && b.x - b.halfW < x2;
 const overlapsY = (b: Body, s: Rect) => b.y > s.y && b.y - b.h < s.y + s.h;
 
+export const overlaps = (a: Body, b: Body): boolean =>
+  overlapsX(a, b.x - b.halfW, b.x + b.halfW) && a.y > b.y - b.h && a.y - a.h < b.y;
+
 export const isBlocked = (terrain: Terrain, body: Body): boolean =>
   terrain.solids.some((s) => overlapsX(body, s.x, s.x + s.w) && overlapsY(body, s));
 

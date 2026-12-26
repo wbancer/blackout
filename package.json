@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "difficulty": "vitest run --config vitest.difficulty.ts",
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test"
   },

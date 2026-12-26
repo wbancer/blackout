@@ -1,28 +1,46 @@
 import { expect, type Page } from '@playwright/test';
 import { STOREY } from '../src/sim/constants';
-import type { HouseState } from '../src/sim/house/step';
+import type { Ticker } from 'pixi.js';
+import type { GameState } from '../src/sim/game';
 
 declare global {
   interface Window {
     /** Exposed by the game in dev mode. */
-    __game: { state: HouseState };
+    __game: { state: GameState; ticker: Ticker };
   }
 }
 
-export const player = (page: Page) => page.evaluate(() => window.__game.state.player);
-export const corridors = (page: Page) => page.evaluate(() => window.__game.state.corridors);
+export const player = (page: Page) => page.evaluate(() => window.__game.state.house.player);
+export const corridors = (page: Page) => page.evaluate(() => window.__game.state.house.corridors);
+/** Everything about the game except the house itself. */
+export const progress = (page: Page) =>
+  page.evaluate(() => {
+    const { status, score, lives, house } = window.__game.state;
+    return { status, score, lives, number: house.def.number };
+  });
 
-/** Puts the player at x on the floor at y. */
+/** Puts the player at x on the floor at y, wherever he was. */
 export const place = (page: Page, x: number, y: number) =>
-  page.evaluate((to) => Object.assign(window.__game.state.player, to, { fallFrom: to.y, vx: 0, vy: 0 }), { x, y });
+  page.evaluate((to) => Object.assign(window.__game.state.house.player, to, { mode: 'air', fallFrom: to.y, vx: 0, vy: 0 }), { x, y });
+
+/** Removes the enemies, which would otherwise interfere with score and lives. */
+export const calm = (page: Page) => page.evaluate(() => void (window.__game.state.house.enemies = []));
+
+/** Stops the time and lets exactly so much of it pass, however slow the machine is. */
+export const pass = (page: Page, seconds: number) =>
+  page.evaluate((s) => {
+    const { ticker } = window.__game;
+    ticker.stop();
+    for (let i = 0; i < Math.round(s * 30); i++) ticker.update(ticker.lastTime + 1000 / 30);
+  }, seconds);
 
 /** Completes the wiring of the given corridors. */
 export const wire = (page: Page, which: number[]) =>
   page.evaluate((list) => {
-    const { state } = window.__game;
-    state.corridors = state.corridors.map((c, i) =>
+    const { house } = window.__game.state;
+    house.corridors = house.corridors.map((c, i) =>
       list.includes(i)
-        ? { laid: c.laid.map(() => true), sockets: c.sockets.map((s) => ({ ...s, connected: true })), live: true }
+        ? { laid: c.laid.map(() => true), sockets: c.sockets.map((s) => ({ ...s, connected: true, everConnected: true })), live: true }
         : c,
     );
   }, which);
@@ -45,11 +63,13 @@ export async function climbAndJumpIn(page: Page, onLadder?: () => Promise<unknow
 }
 
 /** Opens the game and returns the list that collects its errors. */
-export async function open(page: Page): Promise<string[]> {
+export async function open(page: Page, path = '/'): Promise<string[]> {
   const errors: string[] = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/');
+  await page.goto(path);
+  // The page has loaded before the renderer is ready.
+  await page.waitForFunction(() => window.__game);
   await expect.poll(async () => (await player(page)).mode).toBe('ground');
   return errors;
 }

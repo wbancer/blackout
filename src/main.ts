@@ -1,14 +1,10 @@
-import { Container, Graphics } from 'pixi.js';
-import { HOUSES } from './data/houses';
+import { HOUSES, startIndexFrom } from './data/houses';
 import { attachKeyboard } from './input/keyboard';
 import { createLoop } from './loop';
-import { drawPlayer } from './render/actors/player';
 import { createApp } from './render/app';
-import { createBackdrop } from './render/backdrop';
-import { createCamera } from './render/camera';
-import { createHouseView } from './render/house';
 import { createHud } from './render/hud';
-import { createHouse, stepHouse } from './sim/house/step';
+import { createScene } from './render/scene';
+import { createGame, stepGame } from './sim/game';
 
 const { app, world } = await createApp();
 const readInput = attachKeyboard(window);
@@ -21,54 +17,29 @@ window.addEventListener('keydown', (event) => {
   change.catch((error: unknown) => console.warn('Fullscreen unavailable', error));
 });
 
-const startHouse = () => createHouse(HOUSES[0]!);
-const game = { state: startHouse() };
-// Lets the browser tests read and set the state.
-if (import.meta.env.DEV) Object.assign(window, { __game: game });
+const state = createGame(HOUSES, Date.now(), startIndexFrom(location.search));
+// Lets the browser tests read and set the state, and stop the time.
+if (import.meta.env.DEV) Object.assign(window, { __game: { state, ticker: app.ticker } });
 
-const { layout } = game.state;
-const backdrop = createBackdrop(layout.height);
-const house = createHouseView(game.state);
-const playerView = new Graphics();
-const level = new Container();
-level.addChild(house.view, playerView);
+let scene = createScene(state.house);
 const hud = createHud();
-world.addChild(backdrop.view, level, hud.view);
-const camera = createCamera(layout.height, game.state.player.y);
-
-let previous = { ...game.state.player };
-let jumpHeld = false;
-
-/** After a teleport there is nothing to interpolate from. */
-function cut() {
-  previous = { ...game.state.player };
-  camera.snap(previous.y);
-}
+world.addChild(scene.view, hud.view);
 
 const advance = createLoop(() => {
-  const input = readInput();
-  if (game.state.status === 'complete' && input.jump && !jumpHeld) {
-    game.state = startHouse();
-    // This press restarts the house, so it is not a jump as well.
-    game.state.player.jumpHeld = true;
-    cut();
+  scene.remember(state.house);
+  for (const event of stepGame(state, readInput())) {
+    if (event.type === 'houseStarted') {
+      scene.destroy();
+      scene = createScene(state.house);
+      world.addChildAt(scene.view, world.getChildIndex(hud.view));
+    } else scene.react(event, state.house);
   }
-  jumpHeld = input.jump;
-  previous = { ...game.state.player };
-  const events = stepHouse(game.state, input);
-  if (events.some((e) => e.type === 'respawned')) cut();
 });
 
 app.ticker.add((ticker) => {
   const seconds = ticker.elapsedMS / 1000;
+  // First, because it may replace the scene.
   const alpha = advance(seconds);
-  const { state } = game;
-  const lerp = (key: 'x' | 'y' | 'phase') => previous[key] + (state.player[key] - previous[key]) * alpha;
-  const shown = { ...state.player, x: lerp('x'), y: lerp('y'), phase: lerp('phase') };
-  camera.follow(shown.y, seconds);
-  level.y = -camera.y;
-  backdrop.scroll(camera.y);
-  house.update(state, seconds);
-  drawPlayer(playerView, shown, state.wiring);
-  hud.update(state);
+  scene.update(state.house, alpha, seconds);
+  hud.update(state, seconds);
 });

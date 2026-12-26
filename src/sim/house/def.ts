@@ -27,6 +27,20 @@ export interface RoomDef {
   furniture: { kind: FurnitureKind; x: number }[];
 }
 
+export type VerminKind = 'caterpillar' | 'rat' | 'spider';
+export type EnemyKind = VerminKind | 'bat' | 'spark';
+
+/** Vermin live in one corridor. */
+export interface VerminDef {
+  kind: VerminKind;
+  /** Counted from the attic, which is 0. */
+  corridor: number;
+  x: number;
+}
+
+/** A bat comes from outside, and a spark begins at the top of the right main. */
+export type EnemyDef = VerminDef | { kind: 'bat' | 'spark' };
+
 export interface HouseShape {
   rows: number;
   columns: 1 | 2;
@@ -37,4 +51,5 @@ export interface HouseDef extends HouseShape {
   number: number;
   /** Top row first, left to right. */
   rooms: RoomDef[];
+  enemies: EnemyDef[];
 }

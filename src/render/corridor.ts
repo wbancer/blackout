@@ -1,10 +1,8 @@
 import { Graphics } from 'pixi.js';
-import { CORRIDOR_H, MAINS_X, SLAB_H } from '../sim/house/layout';
-import { CELLS, cellX, type Corridor } from '../sim/house/wiring';
-import { AMBER, CABLE, CABLE_LIVE } from './paint';
+import { CABLE_H, CORRIDOR_H, MAINS_X, SLAB_H } from '../sim/house/layout';
+import { CELLS, cellX, type Corridor, type Side } from '../sim/house/wiring';
+import { AMBER, CABLE, CABLE_LIVE, drawGlow } from './paint';
 
-/** Height of the cable above the corridor floor: just over the player's head. */
-export const CABLE_H = 95;
 const HALF_CELL = cellX(0) - MAINS_X[0];
 const PLATE = 0x20232c;
 
@@ -18,7 +16,7 @@ const LIVE_STROKES = [
 const DEAD_STROKES = [{ width: 7, color: CABLE }];
 
 /** Where a socket sits: the surface of the floor or of the ceiling. */
-export const socketY = (floor: number, side: 'up' | 'down'): number => (side === 'down' ? floor : floor - CORRIDOR_H);
+export const socketY = (floor: number, side: Side): number => (side === 'down' ? floor : floor - CORRIDOR_H);
 
 /** Cable, branches and sockets of a corridor. What is still missing is amber. */
 export function drawCorridor(g: Graphics, { laid, sockets, live }: Corridor, floor: number): void {
@@ -64,4 +62,18 @@ export function drawCorridor(g: Graphics, { laid, sockets, live }: Corridor, flo
     if (connected) g.roundRect(x - 12, y + 6, 24, 12, 3).fill(live ? CABLE_LIVE : CABLE);
     else g.rect(x - 9, y + 6, 5, 12).rect(x + 4, y + 6, 5, 12).fill(AMBER);
   }
+}
+
+/** Lies over the branch at x while vermin chew it: it flickers, to catch the eye from afar. */
+export function drawChewing(g: Graphics, x: number, floor: number, side: Side, time: number): void {
+  const contact = Math.sin(time * 41) + Math.sin(time * 27) > 0;
+  const end = socketY(floor, side);
+  if (contact) drawGlow(g, x, (floor - CABLE_H + end) / 2, 90, AMBER);
+  g.moveTo(x, floor - CABLE_H).lineTo(x, end).stroke({ width: 11, color: contact ? 0xfff2c0 : 0x2b2e38 });
+  const pulse = 1 + 0.12 * Math.sin(time * 12);
+  // On the other side of the cable.
+  const y = floor - CABLE_H + (side === 'down' ? -38 : 38);
+  g.poly([x, y - 26 * pulse, x + 27 * pulse, y + 20 * pulse, x - 27 * pulse, y + 20 * pulse]);
+  g.fill(AMBER).stroke({ width: 4, color: 0x241a08, join: 'round' });
+  g.roundRect(x - 3, y - 11, 6, 17, 3).circle(x, y + 12, 3.5).fill(0x241a08);
 }

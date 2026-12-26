@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest';
+import { HOUSES } from '../src/data/houses';
+import { SIM_HZ, WORLD_W } from '../src/sim/constants';
+import { createGame, stepGame, type GameEvent } from '../src/sim/game';
+import type { EnemyKind } from '../src/sim/house/def';
+import type { Enemy } from '../src/sim/house/enemies/step';
+import { spiderTop } from '../src/sim/house/enemies/spider';
+import type { Vermin } from '../src/sim/house/enemies/vermin';
+import { CABLE_H, corridorFloor, floorSpan, HOUSE_LEFT, HOUSE_RIGHT, MAINS_X } from '../src/sim/house/layout';
+import type { HouseState } from '../src/sim/house/step';
+import { webHolding, WEBS_PER_CORRIDOR } from '../src/sim/house/web';
+import { createPlayer, playerBody } from '../src/sim/player';
+import { chance, createRng, int, range, type Rng } from '../src/sim/rng';
+import { isBlocked } from '../src/sim/terrain';
+import { noInput, type Input } from '../src/sim/types';
+import { botInput, struggling } from './bot';
+
+const MINUTES = 3;
+const SEEDS = Array.from({ length: 10 }, (_, i) => i + 1);
+
+/** Longest time in the claws of the bat, and in a web for one who tries to get out and for one who presses anything. */
+const MAX_CARRIED = 3 * SIM_HZ;
+const MAX_HELD = { bot: 1 * SIM_HZ, monkey: 30 * SIM_HZ };
+
+const isBetween = (x: number, min: number, max: number) => x >= min && x <= max;
+
+const isFinite = (value: unknown): boolean =>
+  typeof value === 'number' ? Number.isFinite(value) : typeof value !== 'object' || value === null || Object.values(value).every(isFinite);
+
+function verminProblem(v: Vermin, { corridors, layout }: HouseState): string | null {
+  const floor = corridorFloor(v.corridor);
+  const [left, right] = floorSpan(layout, v.corridor, v.x);
+  if (v.mode === 'kicked') {
+    return isBetween(v.x, HOUSE_LEFT, HOUSE_RIGHT) && isBetween(v.y, floor, layout.height) ? null : 'kicked out of bounds';
+  }
+  if (v.mode === 'gone' || !isBetween(v.x, left, right)) return 'not in its corridor';
+  if (!corridors[v.corridor]!.live && !isBetween(v.x, 430, 1490)) return 'too close to a main';
+  if ((v.mode === 'chewing') !== (v.socket !== null)) return 'chewing nothing';
+  if (v.kind !== 'spider') return v.y === floor ? null : 'not on its floor';
+  const top = spiderTop(v.corridor);
+  if (!isBetween(v.y, top, floor)) return 'not on its thread';
+  return ['walking', 'chewing', 'trembling'].includes(v.mode) && v.y !== top ? 'not on the ceiling' : null;
+}
+
+function enemyProblem(e: Enemy, state: HouseState): string | null {
+  const { corridors, layout } = state;
+  switch (e.kind) {
+    case 'bat': {
+      const isThere = isBetween(e.x, -70, WORLD_W + 70) && isBetween(e.y, 0, corridorFloor(layout.rows - 1));
+      const isInLive = e.mode !== 'away' && isBetween(e.x, ...MAINS_X) && corridors[e.goal]!.live;
+      return e.mode !== 'away' && !isThere ? 'out of bounds' : isInLive ? 'in a live corridor' : null;
+    }
+    case 'spark': {
+      const onMain = MAINS_X.some((x) => x === e.x) && isBetween(e.y, corridorFloor(0) - CABLE_H, corridorFloor(layout.rows) - CABLE_H);
+      const onCable = isBetween(e.x, ...MAINS_X) && corridors.some((c, i) => c.live && e.y === corridorFloor(i) - CABLE_H);
+      return onMain || onCable ? null : 'off the wires';
+    }
+    default:
+      return verminProblem(e, state);
+  }
+}
+
+/** What is wrong with the house, if anything. */
+function problems(state: HouseState): string[] {
+  const { player, enemies, webs, tvs, layout, safe, respawnIn, protectedFor } = state;
+  const { height, terrain } = layout;
+  const found: string[] = [];
+  const check = (ok: boolean, what: string, thing: object) => ok || found.push(`${what}: ${JSON.stringify(thing)}`);
+
+  for (const thing of [player, ...enemies, ...webs, ...tvs, safe, { respawnIn, protectedFor }]) check(isFinite(thing), 'not a number', thing);
+  check(isBetween(player.x, 40, WORLD_W - 40) && isBetween(player.y, 0, height), 'player out of bounds', player);
+  check(!isBlocked(terrain, playerBody(player)), 'player in a solid', player);
+  check((player.mode === 'carried') === enemies.some((e) => e.mode === 'carrying'), 'carried by nobody', player);
+  for (const e of enemies) {
+    const problem = enemyProblem(e, state);
+    check(problem === null, problem!, e);
+  }
+  for (const { corridor } of webs) check(webs.filter((w) => w.corridor === corridor).length <= WEBS_PER_CORRIDOR, 'too many webs', webs);
+  for (const tv of tvs) check(isBetween(tv.x, -50, WORLD_W) && isBetween(tv.y, 0, height), 'TV out of bounds', tv);
+  return found;
+}
+
+/** Keys pressed at random, each combination for a while. */
+function createMonkey(rng: Rng): () => Input {
+  let input: Input = noInput;
+  let left = 0;
+  return () => {
+    if (left-- <= 0) {
+      left = int(rng, 1, 0.8 * SIM_HZ);
+      const right = chance(rng, 0.5);
+      input = { left: !right, right, up: chance(rng, 0.3), down: chance(rng, 0.3), jump: chance(rng, 0.4), wire: chance(rng, 0.6) };
+    }
+    return input;
+  };
+}
+
+describe.each(HOUSES)('house $number with its enemies', { timeout: 60_000 }, (house) => {
+  /** A player who never runs out of lives. */
+  function play(seed: number, who: 'bot' | 'monkey') {
+    const state = createGame([house], seed);
+    const rng = createRng(seed);
+    const monkey = createMonkey(rng);
+    // The bot itself leaves nothing to chance.
+    for (const enemy of state.house.enemies) {
+      if (!('corridor' in enemy)) continue;
+      enemy.x += range(rng, -50, 50);
+      enemy.facing = chance(rng, 0.5) ? 1 : -1;
+    }
+    const begin = structuredClone(state);
+    const events: GameEvent[] = [];
+    const inputs: Input[] = [];
+    let carried = 0;
+    let held = 0;
+    for (let i = 0; i < MINUTES * 60 * SIM_HZ; i++) {
+      state.lives = 6;
+      // At random he would hardly ever leave the ground.
+      if (who === 'monkey' && i % (10 * SIM_HZ) === 0 && !['dead', 'carried'].includes(state.house.player.mode)) {
+        Object.assign(state.house.player, createPlayer(range(rng, 460, 860), corridorFloor(int(rng, 0, house.rows))));
+      }
+      const input = state.status !== 'playing' ? { ...noInput, jump: i % 2 === 0 } : who === 'bot' ? struggling(state.house, botInput(state.house), i) : monkey();
+      inputs.push(input);
+      events.push(...stepGame(state, input));
+      carried = state.house.player.mode === 'carried' ? carried + 1 : 0;
+      held = webHolding(state.house) ? held + 1 : 0;
+      const wrong = problems(state.house);
+      if (carried > MAX_CARRIED || held > MAX_HELD[who]) wrong.push('stuck');
+      if (wrong.length > 0) throw new Error(`step ${i}: ${wrong.join('; ')}`);
+    }
+    return { begin, state, events, inputs };
+  }
+  const count = (runs: { events: GameEvent[] }[], type: GameEvent['type']) =>
+    runs.flatMap((r) => r.events).filter((e) => e.type === type).length;
+
+  it('stays in order with a bot', () => {
+    const runs = SEEDS.map((seed) => play(seed, 'bot'));
+    expect(count(runs, 'socketConnected')).toBeGreaterThan(0);
+    expect(count(runs, 'electrocuted')).toBeGreaterThan(0);
+  });
+
+  it('stays in order with random keys', () => {
+    const runs = SEEDS.map((seed) => play(seed, 'monkey'));
+    for (const type of ['stomped', 'socketLost', 'died'] as const) expect(count(runs, type), type).toBeGreaterThan(0);
+    const has = (kind: EnemyKind) => house.enemies.some((e) => e.kind === kind);
+    const causes = runs.flatMap((r) => r.events).flatMap((e) => (e.type === 'died' ? [e.cause] : []));
+    if (has('rat')) expect(count(runs, 'kicked')).toBeGreaterThan(0);
+    if (has('bat')) expect(count(runs, 'dropped')).toBeGreaterThan(20);
+    if (has('spider')) expect(count(runs, 'webTorn')).toBeGreaterThan(5);
+    for (const kind of ['spider', 'spark'] as const) expect(causes.includes(kind), kind).toBe(has(kind));
+  });
+
+  it('replays to the same state', () => {
+    const { begin: replayed, state, events, inputs } = play(5, 'bot');
+    const again = inputs.flatMap((input) => {
+      replayed.lives = 6;
+      return stepGame(replayed, input);
+    });
+    expect(again).toEqual(events);
+    expect(replayed).toEqual(state);
+  });
+});

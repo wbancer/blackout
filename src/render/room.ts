@@ -34,6 +34,8 @@ export function drawRoom(g: Graphics, outer: Rect, room: RoomDef, lit: boolean, 
   }
   for (const { kind, x } of room.furniture) drawFurnishing(g, kind, x, floor, lit ? 'lit' : 'dark');
   for (const { kind, x } of room.appliances) {
+    // A TV walks away as soon as it has power.
+    if (kind === 'tv' && powered) continue;
     drawFurnishing(g, kind, x, floor, powered ? 'on' : lit ? 'lit' : 'dark');
   }
   for (const x of room.lamps) {

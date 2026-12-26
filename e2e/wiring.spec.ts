@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { corridorFloor } from '../src/sim/house/layout';
-import { climbAndJumpIn, corridors, open, place, player, wire } from './game';
+import { calm, climbAndJumpIn, corridors, open, place, player, progress, wire } from './game';
 
 const SHOTS = 'test-results/shots';
 const often = { intervals: [15] };
@@ -8,8 +8,9 @@ const often = { intervals: [15] };
 test.describe('1920x1080', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
-  test('real keys lay cable, connect sockets and finish the house', async ({ page }) => {
+  test('real keys lay cable, connect sockets, finish the house and go to the next', async ({ page }) => {
     const errors = await open(page);
+    await calm(page);
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${SHOTS}/1-start.png` });
     const { keyboard } = page;
@@ -61,12 +62,16 @@ test.describe('1920x1080', () => {
     await expect.poll(async () => (await player(page)).x, often).toBeGreaterThan(925);
     await keyboard.up('ArrowRight');
     await keyboard.press('ArrowDown');
-    await expect.poll(() => page.evaluate(() => window.__game.state.status)).toBe('complete');
+    await expect.poll(async () => (await progress(page)).status).toBe('houseComplete');
+    const { score } = await progress(page);
+    expect(score).toBeGreaterThan(1000);
     await page.waitForTimeout(100);
     await page.screenshot({ path: `${SHOTS}/8-complete.png` });
 
     await keyboard.press('Space');
-    await expect.poll(() => page.evaluate(() => window.__game.state.status)).toBe('playing');
+    await expect.poll(() => progress(page)).toEqual({ status: 'playing', score, lives: 6, number: 2 });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${SHOTS}/8b-next-house.png` });
     expect((await corridors(page)).some((c) => c.live || c.laid.includes(true))).toBe(false);
     expect(errors).toEqual([]);
   });
@@ -77,6 +82,7 @@ test.describe('4K without pixel scaling', () => {
 
   test('draws at full resolution', async ({ page }) => {
     const errors = await open(page);
+    await calm(page);
     await wire(page, [1, 2]);
     await place(page, 700, corridorFloor(0));
     await page.waitForTimeout(3000);

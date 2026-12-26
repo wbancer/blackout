@@ -18,6 +18,8 @@ export interface Socket {
   cell: number;
   side: Side;
   connected: boolean;
+  /** Stays set after a disconnection. */
+  everConnected: boolean;
 }
 
 /** Never modified: the functions below return a new corridor, or the same one if nothing changes. */
@@ -37,7 +39,7 @@ export const cellX = (cell: number): number => LEFT_MAIN + (cell + 0.5) * CELL_W
 
 export const createCorridor = (sockets: readonly { x: number; side: Side }[]): Corridor => ({
   laid: Array<boolean>(CELLS).fill(false),
-  sockets: sockets.map(({ x, side }) => ({ x, cell: cellAt(x), side, connected: false })),
+  sockets: sockets.map(({ x, side }) => ({ x, cell: cellAt(x), side, connected: false, everConnected: false })),
   live: false,
 });
 
@@ -70,7 +72,7 @@ export function connect(corridor: Corridor, x: number, side: Side): Corridor {
   if (!socket) return corridor;
   return change(corridor, {
     laid: corridor.laid.with(socket.cell, true),
-    sockets: corridor.sockets.map((s) => (s === socket ? { ...s, connected: true } : s)),
+    sockets: corridor.sockets.map((s) => (s === socket ? { ...s, connected: true, everConnected: true } : s)),
   });
 }
 

@@ -10,7 +10,7 @@ export const WALK_SPEED = 300;
 const GROUND_ACCEL = 3000;
 const AIR_ACCEL = 1800;
 
-const GRAVITY = 1600;
+export const GRAVITY = 1600;
 /** Just fits under a corridor ceiling, which leaves 100 above the head. */
 const JUMP_APEX = 90;
 const JUMP_SPEED = Math.sqrt(2 * GRAVITY * JUMP_APEX);
@@ -28,7 +28,7 @@ const STEP_OFF_REACH = 24;
 /** Two storeys plus a jump at the start; the margin covers the jump. */
 const MAX_SAFE_FALL = 2 * STOREY + JUMP_APEX + 30;
 
-export type DeathCause = 'fall';
+export type DeathCause = 'fall' | 'rats' | 'spider' | 'spark';
 
 export interface Player {
   /** Centre of the feet. */
@@ -37,8 +37,8 @@ export interface Player {
   vx: number;
   vy: number;
   facing: 1 | -1;
-  /** 'ground' is the grounded state. A dead player no longer moves. */
-  mode: 'ground' | 'air' | 'ladder' | 'dead';
+  /** 'ground' is the grounded state. A dead player only falls, and a carried one is moved by the bat. */
+  mode: 'ground' | 'air' | 'ladder' | 'carried' | 'dead';
   ducking: boolean;
   /** Distance walked and climbed so far, in units: drives the limbs. */
   phase: number;
@@ -74,16 +74,23 @@ export const createPlayer = (x: number, y: number): Player => ({
   ladderLock: false,
 });
 
-const body = (p: Player, h = p.ducking ? DUCK_H : PLAYER_H): Body => ({ x: p.x, y: p.y, halfW: PLAYER_HALF_W, h });
+export const playerBody = (p: Player, h = p.ducking ? DUCK_H : PLAYER_H): Body => ({ x: p.x, y: p.y, halfW: PLAYER_HALF_W, h });
 
-export const canStand = (p: Player, terrain: Terrain): boolean => !isBlocked(terrain, body(p, PLAYER_H));
+export const canStand = (p: Player, terrain: Terrain): boolean => !isBlocked(terrain, playerBody(p, PLAYER_H));
 
-const approach = (value: number, target: number, maxChange: number) =>
+export const approach = (value: number, target: number, maxChange: number) =>
   value < target ? Math.min(value + maxChange, target) : Math.max(value - maxChange, target);
 
 /** Advances the player by one DT, in place. */
 export function stepPlayer(p: Player, input: Input, terrain: Terrain): void {
-  if (p.mode === 'dead') return;
+  if (p.mode === 'dead') {
+    fall(p, terrain);
+    return;
+  }
+  if (p.mode === 'carried') {
+    p.jumpHeld = input.jump;
+    return;
+  }
   const dir = Number(input.right) - Number(input.left);
   const climb = Number(input.down) - Number(input.up);
 
@@ -166,22 +173,29 @@ function move(p: Player, input: Input, dir: number, terrain: Terrain) {
   if (dir !== 0) p.facing = dir > 0 ? 1 : -1;
   p.vx = approach(p.vx, duck ? 0 : dir * WALK_SPEED, (onGround ? GROUND_ACCEL : AIR_ACCEL) * DT);
 
-  const x = sweepX(terrain, body(p), p.vx * DT);
+  const x = sweepX(terrain, playerBody(p), p.vx * DT);
   if (onGround) p.phase += Math.abs(x - p.x);
   if (x !== p.x + p.vx * DT) p.vx = 0;
   p.x = x;
 
   if (!input.jump && !p.fullJump) p.vy = Math.max(p.vy, -JUMP_CUT_SPEED);
-  const vy = Math.min(p.vy + GRAVITY * DT, MAX_FALL_SPEED);
-  // Gravity is applied on the ground too: landing again every step is what keeps the player grounded.
-  const { y, hit } = sweepY(terrain, body(p), ((p.vy + vy) / 2) * DT);
-  p.y = y;
-  p.fallFrom = Math.min(p.fallFrom, y);
-  p.mode = hit && vy > 0 ? 'ground' : 'air';
-  p.vy = hit ? 0 : vy;
-  if (p.mode === 'ground' && y - p.fallFrom > MAX_SAFE_FALL) {
+  p.mode = fall(p, terrain) ? 'ground' : 'air';
+  p.fallFrom = Math.min(p.fallFrom, p.y);
+  if (p.mode === 'ground' && p.y - p.fallFrom > MAX_SAFE_FALL) {
     p.mode = 'dead';
     p.deathCause = 'fall';
     p.vx = 0;
   }
+}
+
+/**
+ * Moves the player up or down by one DT and tells whether he stands on a floor afterwards.
+ * Gravity is applied on the ground too: landing again every step is what keeps him grounded.
+ */
+function fall(p: Player, terrain: Terrain): boolean {
+  const vy = Math.min(p.vy + GRAVITY * DT, MAX_FALL_SPEED);
+  const { y, hit } = sweepY(terrain, playerBody(p), ((p.vy + vy) / 2) * DT);
+  p.y = y;
+  p.vy = hit ? 0 : vy;
+  return hit && vy > 0;
 }

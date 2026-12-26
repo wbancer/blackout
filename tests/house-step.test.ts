@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { SIM_HZ } from '../src/sim/constants';
+import { RESPAWN_SECONDS } from '../src/sim/house/death';
 import type { HouseDef } from '../src/sim/house/def';
 import { corridorFloor } from '../src/sim/house/layout';
-import { createHouse, isExitOpen, RESPAWN_SECONDS, stepHouse, type HouseEvent, type HouseState } from '../src/sim/house/step';
-import { cellAt, connect, lay, type Corridor } from '../src/sim/house/wiring';
+import { createHouse, isExitOpen, PROTECTION_SECONDS, type HouseState } from '../src/sim/house/step';
+import { cellAt, disconnect, lay, type Corridor } from '../src/sim/house/wiring';
 import { createPlayer } from '../src/sim/player';
-import { noInput, type Input } from '../src/sim/types';
 import { playHouse } from './bot';
+import { complete, run, standAt, tap, types } from './house';
 
 const room = { color: 0xffffff, furniture: [] };
 const oneColumn: HouseDef = {
@@ -17,6 +17,7 @@ const oneColumn: HouseDef = {
     { ...room, lamps: [700], appliances: [{ kind: 'tv', x: 1200 }] },
     { ...room, lamps: [800], appliances: [{ kind: 'fridge', x: 600 }] },
   ],
+  enemies: [],
 };
 const twoColumns: HouseDef = {
   number: 2,
@@ -26,30 +27,13 @@ const twoColumns: HouseDef = {
     { ...room, lamps: [600], appliances: [{ kind: 'tv' as const, x: 760 }] },
     { ...room, lamps: [1300], appliances: [{ kind: 'fridge' as const, x: 1100 }] },
   ]).flat(),
+  enemies: [],
 };
 
-/** A house with the player standing at x in the given corridor. */
-function at(corridor: number, x: number, def = oneColumn): HouseState {
-  const state = createHouse(def);
-  state.player = createPlayer(x, corridorFloor(corridor));
-  stepHouse(state, noInput);
-  expect(state.player.mode).toBe('ground');
-  return state;
-}
-
-function run(state: HouseState, keys: Partial<Input>, seconds: number, until = () => false): HouseEvent[] {
-  const events: HouseEvent[] = [];
-  for (let i = 0; i < Math.round(seconds * SIM_HZ) && !until(); i++) {
-    events.push(...stepHouse(state, { ...noInput, ...keys }));
-  }
-  return events;
-}
-
-const tap = (state: HouseState, keys: Partial<Input>) => run(state, keys, 1 / SIM_HZ);
+/** `oneColumn` unless told otherwise. */
+const at = (corridor: number, x: number, def = oneColumn) => standAt(def, corridor, x);
 const laidCount = (c: Corridor | undefined) => c!.laid.filter(Boolean).length;
 const totalLaid = (state: HouseState) => state.corridors.reduce((n, c) => n + laidCount(c), 0);
-const complete = (c: Corridor) => c.sockets.reduce((done, s) => connect(done, s.x, s.side), lay(c, 400, 1520));
-const types = (events: HouseEvent[]) => events.map((e) => e.type);
 
 describe('createHouse', () => {
   it('gives corridor c the lamps of row c and the appliances of row c-1', () => {
@@ -118,9 +102,18 @@ describe('connecting sockets', () => {
     expect(tap(state, { up: true })).toEqual([]);
     expect(types(tap(state, { wire: true, down: true }))).not.toContain('socketConnected');
     expect(tap(state, { wire: true, up: true })).toContainEqual({
-      type: 'socketConnected', corridor: 1, x: 1200, side: 'up',
+      type: 'socketConnected', corridor: 1, x: 1200, side: 'up', first: true,
     });
     expect(types(tap(state, { wire: true, up: true }))).toEqual([]);
+  });
+
+  it('tells a repaired connection from a first one', () => {
+    const state = at(1, 1200);
+    tap(state, { wire: true, up: true });
+    state.corridors[1] = disconnect(state.corridors[1]!, 1);
+    expect(tap(state, { wire: true, up: true })).toEqual([
+      { type: 'socketConnected', corridor: 1, x: 1200, side: 'up', first: false },
+    ]);
   });
 
   it('is not possible out of reach or in the air', () => {
@@ -175,6 +168,8 @@ describe('exit', () => {
   it('opens with the last piece of the last corridor', () => {
     const state = at(2, 595);
     state.corridors = state.corridors.map((c, i) => (i === 2 ? lay(c, 400, 1520) : complete(c)));
+    // Wakes the TV, which is not the point here.
+    tap(state, {});
     expect(types(tap(state, { wire: true, up: true }))).toEqual(['socketConnected', 'corridorLive', 'exitOpened']);
     expect(isExitOpen(state)).toBe(true);
   });
@@ -230,6 +225,32 @@ describe('dying', () => {
     run(state, { wire: true, up: true }, RESPAWN_SECONDS - 0.05);
     run(state, {}, 1);
     expect(state.corridors).toEqual(wired);
+  });
+
+  it('protects the returned player for a while', () => {
+    const { state } = fall();
+    expect(state.protectedFor).toBe(0);
+    run(state, {}, 2 * RESPAWN_SECONDS, () => state.player.mode !== 'dead');
+    expect(state.protectedFor).toBe(PROTECTION_SECONDS);
+    run(state, {}, PROTECTION_SECONDS - 0.05);
+    expect(state.protectedFor).toBeGreaterThan(0);
+    run(state, {}, 0.1);
+    expect(state.protectedFor).toBe(0);
+  });
+
+  it('is not prevented by the protection when falling', () => {
+    const { state } = fall();
+    run(state, {}, 2 * RESPAWN_SECONDS, () => state.player.mode !== 'dead');
+    run(state, { right: true }, 1, () => state.player.x > 940);
+    let before = 0;
+    const events = run(state, {}, PROTECTION_SECONDS, () => {
+      if (state.player.mode === 'dead') return true;
+      before = state.protectedFor;
+      return false;
+    });
+    expect(before).toBeGreaterThan(0);
+    expect(events).toEqual([{ type: 'died', cause: 'fall' }]);
+    expect(state.protectedFor).toBe(0);
   });
 });
 

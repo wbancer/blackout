@@ -11,6 +11,9 @@ const isAllowed = (file: string, specifier: string) =>
   specifier.startsWith('.') &&
   new URL(specifier, `file:///${file.replace('../', '')}`).pathname.startsWith('/src/sim/');
 
+/** Anything that would make two runs with the same seed and inputs differ. */
+const IMPURE = /\bMath\s*\.\s*random\b|\bDate\b|\bperformance\b/;
+
 it('recognises forbidden imports', () => {
   const code = `import 'a'; import x from "b"; export * from './c'; await import('d');`;
   expect(specifiers(code)).toEqual(['a', 'b', './c', 'd']);
@@ -27,4 +30,13 @@ it('src/sim imports nothing from outside src/sim', () => {
       .map((s) => `${file} -> ${s}`),
   );
   expect(violations).toEqual([]);
+});
+
+it('recognises impure code', () => {
+  for (const code of ['Math.random()', 'Date.now()', 'new Date()', 'performance.now()']) expect(code).toMatch(IMPURE);
+  for (const code of ['Math.round(x)', 'update()', 'random']) expect(code).not.toMatch(IMPURE);
+});
+
+it('src/sim takes chance and time from its state only', () => {
+  expect(Object.keys(sources).filter((file) => IMPURE.test(sources[file]!))).toEqual([]);
 });

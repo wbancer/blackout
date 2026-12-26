@@ -20,18 +20,13 @@ interface Pen {
 }
 
 const DRAW: Record<FurnishingKind, (pen: Pen, on: boolean) => void> = {
-  tv({ box, line, glow }, on) {
+  // Never seen running: see actors/tv.ts.
+  tv({ box, line }) {
     box(-30, 0, 8, 22, WOOD);
     box(30, 0, 8, 22, WOOD);
-    if (on) glow(-8, 58, 105, 0x8fe3ff);
     box(0, 18, 106, 78, 0x9a5a2c, 10);
-    box(-10, 27, 72, 60, on ? 0xb9f1ff : DARK, 10);
-    if (on) {
-      box(-10, 34, 56, 9, 0x4fae6a);
-      box(-18, 43, 12, 24, 0xe0533d, 4);
-      box(6, 43, 12, 18, 0x3458c8, 4);
-    }
-    box(40, 68, 10, 10, on ? 0xffd75e : 0xc9b48a, 5);
+    box(-10, 27, 72, 60, DARK, 10);
+    box(40, 68, 10, 10, 0xc9b48a, 5);
     box(40, 50, 10, 10, 0xc9b48a, 5);
     line([[-22, 124], [0, 96], [22, 124]], 3, 0xb8bcc4);
   },
