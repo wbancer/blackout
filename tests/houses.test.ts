@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HOUSES, startIndexFrom } from '../src/data/houses';
+import { HOUSES, startFrom } from '../src/data/houses';
 import { FURNISHING_W, type HouseDef } from '../src/sim/house/def';
 import { buildHouse, corridorFloor, ROOMS_LEFT, ROOMS_RIGHT, SLAB_H } from '../src/sim/house/layout';
 import { createHouse } from '../src/sim/house/step';
@@ -29,7 +29,17 @@ it.each([
   ['?house=', 0],
   ['?house=x', 0],
 ])('the address "%s" starts at house index %i', (search, index) => {
-  expect(startIndexFrom(search)).toBe(index);
+  expect(startFrom(search)).toEqual([index, 'house']);
+});
+
+it.each([
+  ['?sewer=2', [1, 'sewer']],
+  ['?seed=5&sewer=1', [0, 'sewer']],
+  ['?sewer=3', [0, 'house']],
+  // Nothing comes after the last one.
+  ['?sewer=7', [0, 'house']],
+])('the address "%s" starts at %j', (search, start) => {
+  expect(startFrom(search)).toEqual(start);
 });
 
 it('has the enemies that belong to the first houses', () => {

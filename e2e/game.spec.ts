@@ -46,7 +46,7 @@ test('a fall costs a life, the last one ends the game, and Space starts a new on
   await calm(page);
   await fallToDeath(page);
   await expect.poll(async () => (await progress(page)).lives).toBe(5);
-  await expect.poll(() => page.evaluate(() => window.__game.state.house.protectedFor)).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => window.__game.state.stage.protectedFor)).toBeGreaterThan(0);
   await expect.poll(async () => (await player(page)).mode).toBe('ground');
 
   await page.evaluate(() => Object.assign(window.__game.state, { lives: 1, score: 28_460 }));

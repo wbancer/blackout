@@ -1,7 +1,9 @@
 import type { HouseDef } from './house/def';
-import { createHouse, isRespawnDue, stepHouse, type HouseEvent, type HouseState } from './house/step';
+import { createHouse, stepHouse, type HouseEvent, type HouseState } from './house/step';
 import { DT } from './constants';
+import { isRespawnDue } from './life';
 import { createRng, type Rng } from './rng';
+import { createSewer, stepSewer, type SewerEvent, type SewerState } from './sewer/step';
 import type { Input } from './types';
 
 export const START_LIVES = 6;
@@ -9,25 +11,31 @@ export const START_LIVES = 6;
 export const GAME_OVER_LOCK = 0.7;
 
 /** Points per event. For the exceptions see `pointsFor`. */
-const POINTS: Partial<Record<HouseEvent['type'], number>> = {
+const POINTS: Partial<Record<(HouseEvent | SewerEvent)['type'], number>> = {
   socketConnected: 10,
   corridorLive: 250,
   electrocuted: 100,
   tvCaught: 500,
   houseComplete: 1000,
+  sewerComplete: 500,
 };
 const KICKED_POINTS = 150;
 
+/** Where the player is: in a house, or in the sewer between two of them. */
+export type Stage = HouseState | SewerState;
+
 export interface GameState {
-  /** All houses in playing order, and the one a new game begins with. */
+  /** All houses in playing order. A new game begins in the one at `startIndex`, or in the sewer after it. */
   houses: readonly HouseDef[];
   startIndex: number;
+  startIn: Stage['kind'];
   /** Anything but 'playing' waits for a press of Space. */
   status: 'playing' | 'houseComplete' | 'gameOver' | 'won';
   score: number;
   lives: number;
+  /** The house he is in, or has just left through its hatch. */
   houseIndex: number;
-  house: HouseState;
+  stage: Stage;
   /** The only source of chance. */
   rng: Rng;
   jumpHeld: boolean;
@@ -37,23 +45,32 @@ export interface GameState {
 
 export type GameEvent =
   | HouseEvent
-  /** `house` was replaced by a new one. */
-  | { type: 'houseStarted' }
+  | SewerEvent
+  /** `stage` was replaced by a new one. */
+  | { type: `${Stage['kind']}Started` }
   | { type: 'gameOver' }
   | { type: 'won' };
 
-export const createGame = (houses: readonly HouseDef[], seed: number, startIndex = 0): GameState => ({
-  houses,
-  startIndex,
-  status: 'playing',
-  score: 0,
-  lives: START_LIVES,
-  houseIndex: startIndex,
-  house: createHouse(houses[startIndex]!),
-  rng: createRng(seed),
-  jumpHeld: false,
-  lockedFor: 0,
-});
+export function createGame(houses: readonly HouseDef[], seed: number, startIndex = 0, startIn: Stage['kind'] = 'house'): GameState {
+  const rng = createRng(seed);
+  return {
+    houses,
+    startIndex,
+    startIn,
+    status: 'playing',
+    score: 0,
+    lives: START_LIVES,
+    houseIndex: startIndex,
+    stage: createStage(houses, startIndex, startIn, rng),
+    rng,
+    jumpHeld: false,
+    lockedFor: 0,
+  };
+}
+
+/** The house at `index`, or the sewer from there to the next one. */
+const createStage = (houses: readonly HouseDef[], index: number, kind: Stage['kind'], rng: Rng): Stage =>
+  kind === 'house' ? createHouse(houses[index]!) : createSewer(houses[index]!.number, houses[index + 1]!.number, rng);
 
 /** Advances the game by one DT, in place, and returns what happened. */
 export function stepGame(state: GameState, input: Input): GameEvent[] {
@@ -65,14 +82,15 @@ export function stepGame(state: GameState, input: Input): GameEvent[] {
     return pressed && !locked ? goOn(state) : [];
   }
   // Only now, so that the last death is seen like any other.
-  if (state.lives === 0 && isRespawnDue(state.house)) {
+  if (state.lives === 0 && isRespawnDue(state.stage)) {
     state.status = 'gameOver';
     state.lockedFor = GAME_OVER_LOCK;
     return [{ type: 'gameOver' }];
   }
 
   const events: GameEvent[] = [];
-  for (const event of stepHouse(state.house, input, state.rng)) {
+  const { stage } = state;
+  for (const event of stage.kind === 'house' ? stepHouse(stage, input, state.rng) : stepSewer(stage, input)) {
     events.push(event);
     state.score += pointsFor(event);
     if (event.type === 'died') state.lives--;
@@ -81,6 +99,10 @@ export function stepGame(state: GameState, input: Input): GameEvent[] {
       const last = state.houseIndex === state.houses.length - 1;
       state.status = last ? 'won' : 'houseComplete';
       if (last) events.push({ type: 'won' });
+    }
+    if (event.type === 'sewerComplete') {
+      state.houseIndex++;
+      events.push(enter(state, 'house', stage.protectedFor));
     }
   }
   return events;
@@ -94,6 +116,7 @@ export function pointsFor(event: GameEvent): number {
     case 'electrocuted':
       return event.kicked ? KICKED_POINTS : POINTS.electrocuted!;
     case 'houseStarted':
+    case 'sewerStarted':
     case 'gameOver':
     case 'won':
       return 0;
@@ -102,16 +125,20 @@ export function pointsFor(event: GameEvent): number {
   }
 }
 
-/** On to the next house, or to a new game if this one has ended. */
+/** On to the sewer below the house, or to a new game if this one has ended. */
 function goOn(state: GameState): GameEvent[] {
   if (state.status === 'houseComplete') {
-    state.houseIndex++;
-  } else {
-    Object.assign(state, { score: 0, lives: START_LIVES, houseIndex: state.startIndex });
+    state.status = 'playing';
+    return [enter(state, 'sewer', state.stage.protectedFor)];
   }
-  state.status = 'playing';
-  state.house = createHouse(state.houses[state.houseIndex]!);
-  // This press is used up, so it is not a jump as well.
-  state.house.player.jumpHeld = true;
-  return [{ type: 'houseStarted' }];
+  Object.assign(state, { status: 'playing', score: 0, lives: START_LIVES, houseIndex: state.startIndex });
+  return [enter(state, state.startIn, 0)];
+}
+
+function enter(state: GameState, kind: Stage['kind'], protectedFor: number): GameEvent {
+  state.stage = createStage(state.houses, state.houseIndex, kind, state.rng);
+  state.stage.protectedFor = protectedFor;
+  // Whatever is held has been pressed for something else.
+  state.stage.player.jumpHeld = state.jumpHeld;
+  return { type: `${kind}Started` };
 }

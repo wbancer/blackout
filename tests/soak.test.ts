@@ -14,6 +14,7 @@ import { chance, createRng, int, range, type Rng } from '../src/sim/rng';
 import { isBlocked } from '../src/sim/terrain';
 import { noInput, type Input } from '../src/sim/types';
 import { botInput, struggling } from './bot';
+import { houseOf } from './house';
 
 const MINUTES = 3;
 const SEEDS = Array.from({ length: 10 }, (_, i) => i + 1);
@@ -101,7 +102,7 @@ describe.each(HOUSES)('house $number with its enemies', { timeout: 60_000 }, (ho
     const rng = createRng(seed);
     const monkey = createMonkey(rng);
     // The bot itself leaves nothing to chance.
-    for (const enemy of state.house.enemies) {
+    for (const enemy of houseOf(state).enemies) {
       if (!('corridor' in enemy)) continue;
       enemy.x += range(rng, -50, 50);
       enemy.facing = chance(rng, 0.5) ? 1 : -1;
@@ -114,15 +115,15 @@ describe.each(HOUSES)('house $number with its enemies', { timeout: 60_000 }, (ho
     for (let i = 0; i < MINUTES * 60 * SIM_HZ; i++) {
       state.lives = 6;
       // At random he would hardly ever leave the ground.
-      if (who === 'monkey' && i % (10 * SIM_HZ) === 0 && !['dead', 'carried'].includes(state.house.player.mode)) {
-        Object.assign(state.house.player, createPlayer(range(rng, 460, 860), corridorFloor(int(rng, 0, house.rows))));
+      if (who === 'monkey' && i % (10 * SIM_HZ) === 0 && !['dead', 'carried'].includes(houseOf(state).player.mode)) {
+        Object.assign(houseOf(state).player, createPlayer(range(rng, 460, 860), corridorFloor(int(rng, 0, house.rows))));
       }
-      const input = state.status !== 'playing' ? { ...noInput, jump: i % 2 === 0 } : who === 'bot' ? struggling(state.house, botInput(state.house), i) : monkey();
+      const input = state.status !== 'playing' ? { ...noInput, jump: i % 2 === 0 } : who === 'bot' ? struggling(houseOf(state), botInput(houseOf(state)), i) : monkey();
       inputs.push(input);
       events.push(...stepGame(state, input));
-      carried = state.house.player.mode === 'carried' ? carried + 1 : 0;
-      held = webHolding(state.house) ? held + 1 : 0;
-      const wrong = problems(state.house);
+      carried = houseOf(state).player.mode === 'carried' ? carried + 1 : 0;
+      held = webHolding(houseOf(state)) ? held + 1 : 0;
+      const wrong = problems(houseOf(state));
       if (carried > MAX_CARRIED || held > MAX_HELD[who]) wrong.push('stuck');
       if (wrong.length > 0) throw new Error(`step ${i}: ${wrong.join('; ')}`);
     }

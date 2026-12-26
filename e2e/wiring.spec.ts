@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { corridorFloor } from '../src/sim/house/layout';
-import { calm, climbAndJumpIn, corridors, open, place, player, progress, wire } from './game';
+import { calm, climbAndJumpIn, climbOut, corridors, open, place, player, progress, wire } from './game';
 
 const SHOTS = 'test-results/shots';
 const often = { intervals: [15] };
@@ -8,7 +8,7 @@ const often = { intervals: [15] };
 test.describe('1920x1080', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
-  test('real keys lay cable, connect sockets, finish the house and go to the next', async ({ page }) => {
+  test('real keys lay cable, connect sockets, finish the house and go through the sewer to the next', async ({ page }) => {
     const errors = await open(page);
     await calm(page);
     await page.waitForTimeout(300);
@@ -69,7 +69,11 @@ test.describe('1920x1080', () => {
     await page.screenshot({ path: `${SHOTS}/8-complete.png` });
 
     await keyboard.press('Space');
-    await expect.poll(() => progress(page)).toEqual({ status: 'playing', score, lives: 6, number: 2 });
+    await expect.poll(() => progress(page)).toEqual({ status: 'playing', score, lives: 6, number: null });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${SHOTS}/8a-sewer.png` });
+    await climbOut(page);
+    expect(await progress(page)).toEqual({ status: 'playing', score: score + 500, lives: 6, number: 2 });
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${SHOTS}/8b-next-house.png` });
     expect((await corridors(page)).some((c) => c.live || c.laid.includes(true))).toBe(false);

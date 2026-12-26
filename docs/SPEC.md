@@ -54,6 +54,8 @@ Introduced gradually: caterpillars in job 1, rats in 2, bats in 3, spiders in 4,
 - Your key has a building number. Only the matching house opens; the others stay locked. [S]
 - Touching the water costs a life. [D]
 
+Exact numbers: [SEWER.md](SEWER.md).
+
 ### HUD and scoring
 - Same idea as the original: six KWH meter dials for score, four battery dials, lives, key number, building number. [S] Small digits sit under the dials so they are readable. [D]
 - Battery drains slowly and refills with each new house. Below 20% the headlamp dims; at zero you lose a life and it refills. [D]

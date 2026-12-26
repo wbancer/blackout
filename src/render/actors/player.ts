@@ -7,6 +7,7 @@ const SHIRT = 0xf2efe6;
 const SKIN = 0xf0b98d;
 const CAP = 0xffc22e;
 const HAIR = 0x5b3a22;
+const STRAP = 0x7a4a08;
 const BOOTS = 0x9a6638;
 
 /** Units walked or climbed per radian of limb swing: a full cycle every ~100 units. */
@@ -33,8 +34,15 @@ export function drawHead(g: Graphics, top: number, fromBehind = false): void {
   g.circle(6, top + 15, 1.8).fill(HAIR);
 }
 
+/** Headlamp on the front of the cap. */
+function drawLamp(g: Graphics, top: number) {
+  g.roundRect(-12, top + 6, 22, 3.5, 1).fill(STRAP);
+  g.roundRect(7, top + 1, 9, 11, 3).fill(0x3c4250);
+  g.roundRect(13, top + 2, 5, 9, 2.5).fill(0xfffbe0);
+}
+
 /** Redraws the electrician in his current pose; the origin of `g` is the centre of the feet. */
-export function drawPlayer(g: Graphics, player: Readonly<Player>, wiring: boolean): void {
+export function drawPlayer(g: Graphics, player: Readonly<Player>, wiring: boolean, lamp = false): void {
   const { x, y, facing, mode, ducking, phase } = player;
   const climbing = mode === 'ladder';
   const carried = mode === 'carried';
@@ -82,5 +90,7 @@ export function drawPlayer(g: Graphics, player: Readonly<Player>, wiring: boolea
 
   if (wiring) g.roundRect(9, -PLAYER_H - 20, 12, 12, 3).fill(CAP);
 
-  drawHead(g, -(ducking ? DUCK_H : PLAYER_H), climbing);
+  const top = -(ducking ? DUCK_H : PLAYER_H);
+  drawHead(g, top, climbing);
+  if (lamp) drawLamp(g, top);
 }

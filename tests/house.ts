@@ -1,5 +1,6 @@
 import { expect } from 'vitest';
 import { SIM_HZ } from '../src/sim/constants';
+import type { GameState } from '../src/sim/game';
 import type { EnemyDef, HouseDef } from '../src/sim/house/def';
 import { corridorFloor } from '../src/sim/house/layout';
 import { createHouse, stepHouse, type HouseEvent, type HouseState } from '../src/sim/house/step';
@@ -33,6 +34,12 @@ export function standAt(def: HouseDef, corridor: number, x: number): HouseState 
   stepHouse(state, noInput, createRng(1));
   expect(state.player.mode).toBe('ground');
   return state;
+}
+
+/** The house that a game is in. */
+export function houseOf({ stage }: GameState): HouseState {
+  if (stage.kind !== 'house') throw new Error('not in a house');
+  return stage;
 }
 
 /** Steps with the given keys held until `until` holds or the time is up. */

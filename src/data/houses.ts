@@ -1,3 +1,4 @@
+import type { Stage } from '../sim/game';
 import type { HouseDef } from '../sim/house/def';
 
 export const HOUSES: HouseDef[] = [
@@ -241,8 +242,14 @@ export const HOUSES: HouseDef[] = [
   },
 ];
 
-/** Index of the house whose building number the address asks for (`?house=2`), or the first one. */
-export function startIndexFrom(search: string): number {
-  const number = Number(new URLSearchParams(search).get('house'));
-  return Math.max(0, HOUSES.findIndex((h) => h.number === number));
+/**
+ * Where the address asks to start: at the house with a building number (`?house=2`), or in the sewer that
+ * leaves it (`?sewer=2`). Anything else means the first house.
+ */
+export function startFrom(search: string): [index: number, kind: Stage['kind']] {
+  const params = new URLSearchParams(search);
+  const indexOf = (key: string) => HOUSES.findIndex((h) => h.number === Number(params.get(key)));
+  const sewer = indexOf('sewer');
+  if (sewer >= 0 && sewer < HOUSES.length - 1) return [sewer, 'sewer'];
+  return [Math.max(0, indexOf('house')), 'house'];
 }

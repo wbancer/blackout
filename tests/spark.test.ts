@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { SIM_HZ } from '../src/sim/constants';
-import { RESPAWN_SECONDS } from '../src/sim/house/death';
 import { KILL_REACH, LEAD, SPARK_SPEED, type Spark } from '../src/sim/house/enemies/spark';
 import { CABLE_H, corridorFloor, MAINS_X } from '../src/sim/house/layout';
-import { PROTECTION_SECONDS, type HouseState } from '../src/sim/house/step';
+import type { HouseState } from '../src/sim/house/step';
+import { PROTECTION_SECONDS, RESPAWN_SECONDS } from '../src/sim/life';
 import { createPlayer } from '../src/sim/player';
 import { createRng } from '../src/sim/rng';
 import { complete, of, oneColumn, run, standAt, tap, types } from './house';

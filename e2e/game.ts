@@ -1,30 +1,33 @@
 import { expect, type Page } from '@playwright/test';
 import { STOREY } from '../src/sim/constants';
 import type { Ticker } from 'pixi.js';
-import type { GameState } from '../src/sim/game';
+import type { GameState, Stage } from '../src/sim/game';
+import type { HouseState } from '../src/sim/house/step';
+import { tierFloor } from '../src/sim/sewer/layout';
+import type { SewerState } from '../src/sim/sewer/step';
 
 declare global {
   interface Window {
-    /** Exposed by the game in dev mode. */
-    __game: { state: GameState; ticker: Ticker };
+    /** Exposed by the game in dev mode. Each test knows for itself whether it is in a house or in a sewer. */
+    __game: { state: Omit<GameState, 'stage'> & { stage: Omit<HouseState, 'kind'> & Omit<SewerState, 'kind'> & Pick<Stage, 'kind'> }; ticker: Ticker };
   }
 }
 
-export const player = (page: Page) => page.evaluate(() => window.__game.state.house.player);
-export const corridors = (page: Page) => page.evaluate(() => window.__game.state.house.corridors);
-/** Everything about the game except the house itself. */
+export const player = (page: Page) => page.evaluate(() => window.__game.state.stage.player);
+export const corridors = (page: Page) => page.evaluate(() => window.__game.state.stage.corridors);
+/** Everything about the game except the stage itself: of that only the number of the house, if it is one. */
 export const progress = (page: Page) =>
   page.evaluate(() => {
-    const { status, score, lives, house } = window.__game.state;
-    return { status, score, lives, number: house.def.number };
+    const { status, score, lives, stage } = window.__game.state;
+    return { status, score, lives, number: stage.kind === 'house' ? stage.def.number : null };
   });
 
 /** Puts the player at x on the floor at y, wherever he was. */
 export const place = (page: Page, x: number, y: number) =>
-  page.evaluate((to) => Object.assign(window.__game.state.house.player, to, { mode: 'air', fallFrom: to.y, vx: 0, vy: 0 }), { x, y });
+  page.evaluate((to) => Object.assign(window.__game.state.stage.player, to, { mode: 'air', fallFrom: to.y, vx: 0, vy: 0 }), { x, y });
 
 /** Removes the enemies, which would otherwise interfere with score and lives. */
-export const calm = (page: Page) => page.evaluate(() => void (window.__game.state.house.enemies = []));
+export const calm = (page: Page) => page.evaluate(() => void (window.__game.state.stage.enemies = []));
 
 /** Stops the time and lets exactly so much of it pass, however slow the machine is. */
 export const pass = (page: Page, seconds: number) =>
@@ -37,13 +40,22 @@ export const pass = (page: Page, seconds: number) =>
 /** Completes the wiring of the given corridors. */
 export const wire = (page: Page, which: number[]) =>
   page.evaluate((list) => {
-    const { house } = window.__game.state;
-    house.corridors = house.corridors.map((c, i) =>
+    const { stage } = window.__game.state;
+    stage.corridors = stage.corridors.map((c, i) =>
       list.includes(i)
         ? { laid: c.laid.map(() => true), sockets: c.sockets.map((s) => ({ ...s, connected: true, everConnected: true })), live: true }
         : c,
     );
   }, which);
+
+/** In a sewer: goes up the ladder to the house that the key fits. */
+export async function climbOut(page: Page) {
+  const { x } = await page.evaluate(() => window.__game.state.stage.layout.goal);
+  await place(page, x, tierFloor(0));
+  await page.keyboard.down('ArrowUp');
+  await expect.poll(async () => (await progress(page)).number, { intervals: [15] }).not.toBeNull();
+  await page.keyboard.up('ArrowUp');
+}
 
 /** With real keys: from the start up the left ladder, and by a jump into the corridor above the basement. */
 export async function climbAndJumpIn(page: Page, onLadder?: () => Promise<unknown>) {

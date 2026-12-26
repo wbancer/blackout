@@ -1,0 +1,69 @@
+import { DT } from '../constants';
+import { createLife, kill, rememberSafe, stepRespawn, type Life, type LifeEvent } from '../life';
+import { stepPlayer } from '../player';
+import type { Rng } from '../rng';
+import type { Input } from '../types';
+import { generateSewer } from './generate';
+import { lampLight } from './lamp';
+import { buildSewer, HATCH_Y, type SewerLayout, type StreetHouse } from './layout';
+
+export interface SewerState extends Life {
+  kind: 'sewer';
+  layout: SewerLayout;
+  status: 'playing' | 'complete';
+  /** For each wall whether the lamp has ever shone on it. */
+  found: boolean[];
+}
+
+export type SewerEvent =
+  | LifeEvent
+  /** (x, y) is the foot of the wall, on the side he sees. */
+  | { type: 'wallFound'; wall: number; x: number; y: number }
+  /** He has climbed up to a house that his key does not fit. */
+  | { type: 'gateLocked'; number: number; x: number; y: number }
+  | { type: 'sewerComplete' };
+
+/** A new sewer from one building number to another. */
+export function createSewer(from: number, to: number, rng: Rng): SewerState {
+  const layout = buildSewer(generateSewer(from, to, rng));
+  return { kind: 'sewer', ...createLife(layout.start), layout, status: 'playing', found: layout.walls.map(() => false) };
+}
+
+type Place = Pick<SewerState, 'player' | 'layout'>;
+
+/** The house nearest to him, up on the street. */
+export const houseOverhead = ({ player, layout }: Place): StreetHouse =>
+  layout.houses.reduce((a, b) => (Math.abs(b.x - player.x) < Math.abs(a.x - player.x) ? b : a));
+
+/** The house at whose hatch he is, at the top of its ladder. */
+export const houseAtHatch = ({ player, layout }: Place): StreetHouse | undefined =>
+  player.mode === 'ladder' && player.y === HATCH_Y ? layout.houses.find((h) => h.x === player.x) : undefined;
+
+/** Advances the sewer by one DT, in place, and returns what happened. */
+export function stepSewer(state: SewerState, input: Input): SewerEvent[] {
+  if (state.status === 'complete') return [];
+  if (state.player.mode === 'dead') return stepRespawn(state) ? [{ type: 'respawned' }] : [];
+  const { player, layout } = state;
+  state.protectedFor = Math.max(0, state.protectedFor - DT);
+  const from = houseAtHatch(state);
+  stepPlayer(player, input, layout.terrain);
+  if (player.mode === 'dead') return kill(state, 'fall');
+  rememberSafe(state);
+
+  const house = houseAtHatch(state);
+  if (house?.number === layout.goal.number) {
+    state.status = 'complete';
+    return [{ type: 'sewerComplete' }];
+  }
+  const events = lookAhead(state);
+  if (house && !from) events.push({ type: 'gateLocked', number: house.number, x: player.x, y: player.y });
+  return events;
+}
+
+/** Finds the wall that the lamp shines on. */
+function lookAhead({ player, layout, found }: SewerState): SewerEvent[] {
+  const light = lampLight(player, layout);
+  if (light === null || light.wall === null || found[light.wall]) return [];
+  found[light.wall] = true;
+  return [{ type: 'wallFound', wall: light.wall, x: light.x + light.facing * light.reach, y: light.bottom }];
+}

@@ -4,11 +4,13 @@ import { SIM_HZ } from '../src/sim/constants';
 import { createGame, GAME_OVER_LOCK, pointsFor, START_LIVES, stepGame, type GameEvent, type GameState } from '../src/sim/game';
 import type { HouseDef } from '../src/sim/house/def';
 import { corridorFloor, HATCH } from '../src/sim/house/layout';
-import { RESPAWN_SECONDS } from '../src/sim/house/death';
 import { connect, disconnect, lay } from '../src/sim/house/wiring';
+import { RESPAWN_SECONDS } from '../src/sim/life';
 import { createPlayer } from '../src/sim/player';
 import { noInput, type Input } from '../src/sim/types';
 import { botInput } from './bot';
+import { houseOf } from './house';
+import { sewerBotInput } from './sewer-bot';
 
 const house = (number: number): HouseDef => ({
   number,
@@ -28,13 +30,13 @@ function run(state: GameState, keys: Partial<Input>, seconds: number): GameEvent
 
 /** Stands the player at x in a corridor; `keys` have been held for a while. */
 function place(state: GameState, x: number, corridor: number, keys: Partial<Input> = {}) {
-  state.house.player = { ...createPlayer(x, corridorFloor(corridor)), jumpHeld: true };
+  houseOf(state).player = { ...createPlayer(x, corridorFloor(corridor)), jumpHeld: true };
   tap(state, keys);
 }
 
 /** Wires everything and leaves through the hatch, with the given keys held as well. */
 function finishHouse(state: GameState, keys: Partial<Input> = {}): GameEvent[] {
-  const { house } = state;
+  const house = houseOf(state);
   house.corridors = house.corridors.map((c) => c.sockets.reduce((done, s) => connect(done, s.x, s.side), lay(c, 400, 1520)));
   place(state, HATCH.x, house.layout.rows, keys);
   return tap(state, { down: true, ...keys });
@@ -42,7 +44,7 @@ function finishHouse(state: GameState, keys: Partial<Input> = {}): GameEvent[] {
 
 /** Falls to death, with the given keys held on impact. */
 function die(state: GameState, keys: Partial<Input> = {}): GameEvent[] {
-  Object.assign(state.house.player, { fallFrom: -5000, mode: 'air' });
+  Object.assign(state.stage.player, { fallFrom: -5000, mode: 'air' });
   return tap(state, keys);
 }
 
@@ -58,11 +60,11 @@ describe('createGame', () => {
     const state = newGame();
     expect(START_LIVES).toBe(6);
     expect(state).toMatchObject({ score: 0, lives: 6, houseIndex: 0, status: 'playing' });
-    expect(state.house.def.number).toBe(1);
+    expect(houseOf(state).def.number).toBe(1);
   });
 
   it('can start at a later house', () => {
-    expect(newGame(1)).toMatchObject({ houseIndex: 1, house: { def: { number: 2 } } });
+    expect(newGame(1)).toMatchObject({ houseIndex: 1, stage: { def: { number: 2 } } });
   });
 
   it('is plain data', () => {
@@ -77,14 +79,14 @@ describe('score', () => {
     place(state, 700, 0);
     tap(state, { wire: true, down: true });
     expect(state.score).toBe(10);
-    state.house.corridors[0] = disconnect(state.house.corridors[0]!, 0);
+    houseOf(state).corridors[0] = disconnect(houseOf(state).corridors[0]!, 0);
     expect(types(tap(state, { wire: true, down: true }))).toEqual(['socketConnected']);
     expect(state.score).toBe(10);
   });
 
   it('gives 250 for a live corridor on top', () => {
     const state = newGame();
-    state.house.corridors[0] = lay(state.house.corridors[0]!, 400, 1520);
+    houseOf(state).corridors[0] = lay(houseOf(state).corridors[0]!, 400, 1520);
     place(state, 700, 0);
     expect(types(tap(state, { wire: true, down: true }))).toEqual(['socketConnected', 'corridorLive']);
     expect(state.score).toBe(260);
@@ -92,8 +94,8 @@ describe('score', () => {
 
   it('gives nothing for repairing what vermin have chewed', () => {
     const state = createGame([{ ...house(1), enemies: [{ kind: 'rat', corridor: 0, x: 640 }] }], 7);
-    Object.assign(state.house.enemies[0]!, { facing: 1 });
-    state.house.corridors[0] = connect(state.house.corridors[0]!, 700, 'down');
+    Object.assign(houseOf(state).enemies[0]!, { facing: 1 });
+    houseOf(state).corridors[0] = connect(houseOf(state).corridors[0]!, 700, 'down');
     expect(types(run(state, {}, 3))).toEqual(['socketLost']);
     place(state, 700, 0);
     expect(types(tap(state, { wire: true, down: true }))).toEqual(['socketConnected']);
@@ -102,7 +104,7 @@ describe('score', () => {
 
   it('gives 100 for an electrocution and 150 after a kick', () => {
     const state = createGame([{ ...house(1), enemies: [{ kind: 'rat', corridor: 0, x: 900 }] }], 7);
-    const [rat] = state.house.enemies;
+    const [rat] = houseOf(state).enemies;
     const event = { type: 'electrocuted', kind: 'rat', x: 0, y: 0, facing: 1 } as const;
     expect(pointsFor({ ...event, kicked: false })).toBe(100);
     expect(pointsFor({ ...event, kicked: true })).toBe(150);
@@ -113,7 +115,7 @@ describe('score', () => {
 
   it('gives 500 and a life for the TV', () => {
     const state = newGame();
-    Object.assign(state.house.tvs[0]!, { mode: 'walking', x: 120, y: corridorFloor(1) });
+    Object.assign(houseOf(state).tvs[0]!, { mode: 'walking', x: 120, y: corridorFloor(1) });
     expect(types(tap(state))).toEqual(['tvCaught']);
     expect(state).toMatchObject({ score: 500, lives: START_LIVES + 1 });
   });
@@ -143,7 +145,7 @@ describe('lives', () => {
     expect(types(run(state, {}, 0.1))).toEqual(['gameOver']);
     expect(state).toMatchObject({ lives: 0, status: 'gameOver' });
     expect(run(state, { right: true }, 2 * RESPAWN_SECONDS)).toEqual([]);
-    expect(state.house.player.mode).toBe('dead');
+    expect(houseOf(state).player.mode).toBe('dead');
   });
 });
 
@@ -154,8 +156,8 @@ describe('going on after a house', () => {
     expect(state.status).toBe('houseComplete');
     expect(run(state, { jump: true }, 0.5)).toEqual([]);
     expect(run(state, { right: true }, 0.5)).toEqual([]);
-    expect(tap(state, { jump: true })).toEqual([{ type: 'houseStarted' }]);
-    expect(state).toMatchObject({ status: 'playing', houseIndex: 1, house: { def: { number: 2 }, status: 'playing' } });
+    expect(tap(state, { jump: true })).toEqual([{ type: 'sewerStarted' }]);
+    expect(state).toMatchObject({ status: 'playing', houseIndex: 0, stage: { kind: 'sewer', status: 'playing' } });
   });
 
   it('keeps score and lives', () => {
@@ -186,8 +188,8 @@ describe('starting again', () => {
     waitForLock(state);
     tap(state);
     expect(tap(state, { jump: true })).toEqual([{ type: 'houseStarted' }]);
-    const { house, ...rest } = newGame(1);
-    expect(state).toEqual({ ...rest, jumpHeld: true, rng: state.rng, house: { ...house, player: { ...house.player, jumpHeld: true } } });
+    const { stage, ...rest } = newGame(1);
+    expect(state).toEqual({ ...rest, jumpHeld: true, rng: state.rng, stage: { ...stage, player: { ...stage.player, jumpHeld: true } } });
   });
 
   it('does not take a key held since before the end for a press', () => {
@@ -211,26 +213,84 @@ describe('starting again', () => {
   });
 });
 
-it.each([['next house', finishHouse], ['new game', loseAllLives]] as const)('the press for a %s is not a jump', (_, end) => {
+it.each([['sewer', finishHouse], ['new game', loseAllLives]] as const)('the press for a %s is not a jump', (_, end) => {
   const state = newGame();
   end(state);
   waitForLock(state);
   tap(state);
   tap(state, { jump: true });
-  const { y } = state.house.player;
+  const { y } = state.stage.player;
   for (let i = 0; i < SIM_HZ; i++) {
     tap(state, { jump: true });
-    expect(state.house.player.y).toBe(y);
+    expect(state.stage.player.y).toBe(y);
   }
   tap(state);
   tap(state, { jump: true });
-  expect(state.house.player.y).toBeLessThan(y);
+  expect(state.stage.player.y).toBeLessThan(y);
+});
+
+describe('the sewer between two houses', () => {
+  /** In the sewer under house 1, at the foot of the ladder to house 2. */
+  function underHouse2(): GameState {
+    const state = createGame([house(1), house(2), house(4)], 7, 0, 'sewer');
+    const { stage } = state;
+    if (stage.kind === 'sewer') Object.assign(stage.player, { x: stage.layout.goal.x });
+    tap(state);
+    return state;
+  }
+
+  it('is a new one every time, unless the seed is the same', () => {
+    const layout = (seed: number) => {
+      const state = createGame([house(1), house(2)], seed);
+      finishHouse(state);
+      tap(state);
+      tap(state, { jump: true });
+      return state.stage.layout;
+    };
+    expect(layout(1)).toEqual(layout(1));
+    expect(layout(1)).not.toEqual(layout(2));
+  });
+
+  it('leads straight into the next house, for 500 points', () => {
+    const state = underHouse2();
+    expect(types(run(state, { up: true }, 2)).slice(-2)).toEqual(['sewerComplete', 'houseStarted']);
+    expect(state).toMatchObject({ status: 'playing', score: 500, lives: 6, houseIndex: 1, stage: { kind: 'house', def: { number: 2 } } });
+  });
+
+  it('gives lives, protection and held keys on to what comes next', () => {
+    const state = underHouse2();
+    Object.assign(state, { lives: 3 });
+    state.stage.protectedFor = 1.9;
+    run(state, { up: true, jump: true }, 1);
+    expect(state).toMatchObject({ lives: 3, stage: { kind: 'house' } });
+    expect(state.stage.protectedFor).toBeGreaterThan(0.8);
+    expect(state.stage.player.jumpHeld).toBe(true);
+    const { protectedFor } = state.stage;
+    finishHouse(state);
+    tap(state);
+    tap(state, { jump: true });
+    expect(state.stage.kind).toBe('sewer');
+    expect(state.stage.protectedFor).toBeCloseTo(protectedFor, 1);
+  });
+
+  it('costs lives like a house, and the last one ends the game there', () => {
+    const state = underHouse2();
+    expect(types(die(state))).toEqual(['died']);
+    expect(types(run(state, {}, RESPAWN_SECONDS + 0.1))).toEqual(['respawned']);
+    expect(state.lives).toBe(5);
+    expect(types(loseAllLives(state))).toEqual(['died', 'gameOver']);
+    waitForLock(state);
+    expect(types(tap(state, { jump: true }))).toEqual(['sewerStarted']);
+    expect(state).toMatchObject({ score: 0, lives: 6, houseIndex: 0, stage: { kind: 'sewer', protectedFor: 0 } });
+  });
 });
 
 describe('all houses, enemies aside', () => {
   const peaceful = HOUSES.map((h) => ({ ...h, enemies: [] }));
 
-  /** Plays every house, dying once on the way, wins, and starts again. */
+  const play = ({ stage }: GameState) => (stage.kind === 'house' ? botInput(stage) : sewerBotInput(stage));
+
+  /** Plays every house and the sewers between them, dying once on the way, wins, and starts again. */
   function record() {
     const state = createGame(peaceful, 1984);
     const inputs: Input[] = [];
@@ -240,15 +300,15 @@ describe('all houses, enemies aside', () => {
       events.push(...stepGame(state, input));
     };
     // Up the ladder and off it, outwards: a deadly fall.
-    while (state.house.player.y > corridorFloor(0)) press({ ...noInput, up: true, right: state.house.player.mode !== 'ladder' });
+    while (houseOf(state).player.y > corridorFloor(0)) press({ ...noInput, up: true, right: houseOf(state).player.mode !== 'ladder' });
     while (state.lives === START_LIVES) press({ ...noInput, left: true, jump: true });
     for (let i = 0; state.status !== 'won' && i < 240 * HOUSES.length * SIM_HZ; i++) {
-      press(state.status === 'playing' ? botInput(state.house) : { ...noInput, jump: i % 2 === 0 });
+      press(state.status === 'playing' ? play(state) : { ...noInput, jump: i % 2 === 0 });
     }
     const won = structuredClone(state);
     press(noInput);
     press({ ...noInput, jump: true });
-    for (let i = 0; i < 5 * SIM_HZ; i++) press(botInput(state.house));
+    for (let i = 0; i < 5 * SIM_HZ; i++) press(botInput(houseOf(state)));
     return { state, won, inputs, events };
   }
   const { state, won, inputs, events } = record();
@@ -259,8 +319,9 @@ describe('all houses, enemies aside', () => {
     expect(won).toMatchObject({ status: 'won', lives: START_LIVES - 1 + tvs, houseIndex: HOUSES.length - 1 });
     const sockets = HOUSES.flatMap((h) => h.rooms).flatMap((r) => [...r.lamps, ...r.appliances]).length;
     const corridors = HOUSES.reduce((n, h) => n + h.rows + 1, 0);
-    expect(won.score).toBe(10 * sockets + 250 * corridors + 1000 * HOUSES.length + 500 * tvs);
+    expect(won.score).toBe(10 * sockets + 250 * corridors + 1000 * HOUSES.length + 500 * (HOUSES.length - 1) + 500 * tvs);
     expect(types(events).filter((t) => t === 'houseStarted')).toHaveLength(HOUSES.length);
+    expect(types(events).filter((t) => t === 'sewerStarted')).toHaveLength(HOUSES.length - 1);
   });
 
   it('replay to exactly the same state from the same seed and inputs', () => {

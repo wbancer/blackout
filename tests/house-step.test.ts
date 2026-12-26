@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { RESPAWN_SECONDS } from '../src/sim/house/death';
 import type { HouseDef } from '../src/sim/house/def';
 import { corridorFloor } from '../src/sim/house/layout';
-import { createHouse, isExitOpen, PROTECTION_SECONDS, type HouseState } from '../src/sim/house/step';
+import { createHouse, isExitOpen, type HouseState } from '../src/sim/house/step';
 import { cellAt, disconnect, lay, type Corridor } from '../src/sim/house/wiring';
+import { PROTECTION_SECONDS, RESPAWN_SECONDS } from '../src/sim/life';
 import { createPlayer } from '../src/sim/player';
 import { playHouse } from './bot';
 import { complete, run, standAt, tap, types } from './house';

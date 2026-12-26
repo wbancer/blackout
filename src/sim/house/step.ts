@@ -1,8 +1,8 @@
 import { DT } from '../constants';
-import { createPlayer, stepPlayer, type DeathCause, type Player } from '../player';
+import { createLife, rememberSafe, stepRespawn, type Life, type LifeEvent } from '../life';
+import { stepPlayer, type Player } from '../player';
 import type { Rng } from '../rng';
-import { floorsAt } from '../terrain';
-import { noInput, type Input } from '../types';
+import type { Input } from '../types';
 import { killPlayer } from './death';
 import type { EnemyKind, HouseDef } from './def';
 import { createEnemies, stepEnemies, type Enemy } from './enemies/step';
@@ -11,15 +11,10 @@ import { createTvs, stepTvs, type Tv } from './tv';
 import { isTouching, struggle, webHolding, type Web } from './web';
 import { connect, createCorridor, isBetweenMains, lay, socketInReach, type Corridor, type Side } from './wiring';
 
-/** How long enemies cannot kill a player who has just returned. */
-export const PROTECTION_SECONDS = 2;
-/** Floor needed on both sides of a spot to respawn there. */
-const SAFE_MARGIN = 40;
-
-export interface HouseState {
+export interface HouseState extends Life {
+  kind: 'house';
   def: HouseDef;
   layout: HouseLayout;
-  player: Player;
   corridors: Corridor[];
   /** Those still alive. Each is changed in place, so it can be recognised from step to step. */
   enemies: Enemy[];
@@ -29,15 +24,10 @@ export interface HouseState {
   status: 'playing' | 'complete';
   /** Wire is held in a corridor, between the mains. */
   wiring: boolean;
-  /** Last safe place where the player stood. */
-  safe: { x: number; y: number };
-  /** Seconds until a dead player returns. */
-  respawnIn: number;
-  /** Seconds left of the protection after a respawn. Falls kill nevertheless. */
-  protectedFor: number;
 }
 
 export type HouseEvent =
+  | LifeEvent
   | { type: 'cableLaid'; corridor: number; x: number }
   | { type: 'socketConnected'; corridor: number; x: number; side: Side; /** Never connected before. */ first: boolean }
   | { type: 'corridorLive'; corridor: number }
@@ -57,9 +47,6 @@ export type HouseEvent =
   | { type: 'tvAwake'; x: number; y: number }
   | { type: 'tvCaught'; x: number; y: number }
   | { type: 'tvEscaped' }
-  | { type: 'died'; cause: DeathCause }
-  /** The player was moved to `safe`: nothing to interpolate from. */
-  | { type: 'respawned' }
   | { type: 'houseComplete' };
 
 /** Corridor c feeds the lamps of the row below it and the appliances of the row above it. */
@@ -76,18 +63,16 @@ function createCorridors({ rows, columns, rooms }: HouseDef): Corridor[] {
 export function createHouse(def: HouseDef): HouseState {
   const layout = buildHouse(def);
   return {
+    kind: 'house',
+    ...createLife(layout.start),
     def,
     layout,
-    player: createPlayer(layout.start.x, layout.start.y),
     corridors: createCorridors(def),
     enemies: createEnemies(def),
     webs: [],
     tvs: createTvs(def),
     status: 'playing',
     wiring: false,
-    safe: layout.start,
-    respawnIn: 0,
-    protectedFor: 0,
   };
 }
 
@@ -96,7 +81,7 @@ export const isExitOpen = ({ corridors }: Pick<HouseState, 'corridors'>): boolea
 /** Advances the house by one DT, in place, and returns what happened. */
 export function stepHouse(state: HouseState, input: Input, rng: Rng): HouseEvent[] {
   if (state.status === 'complete') return [];
-  const events = state.player.mode === 'dead' ? stepRespawn(state) : [...struggle(state, input), ...stepElectrician(state, input)];
+  const events = state.player.mode === 'dead' ? comeBack(state) : [...struggle(state, input), ...stepElectrician(state, input)];
   if (events.some((e) => e.type === 'houseComplete')) return events;
   // These do not stop while the player is dead.
   return [...events, ...stepEnemies(state, rng), ...stepTvs(state)];
@@ -125,7 +110,7 @@ function stepElectrician(state: HouseState, input: Input): HouseEvent[] {
     return [];
   }
   const grounded = player.mode === 'ground';
-  if (grounded && isSafe(state)) state.safe = { x: player.x, y: player.y };
+  rememberSafe(state);
 
   const corridor = corridorAt(layout, player.y);
   state.wiring = input.wire && corridor !== null && isBetweenMains(player.x);
@@ -137,9 +122,6 @@ function stepElectrician(state: HouseState, input: Input): HouseEvent[] {
 }
 
 const isOnHatch = ({ x }: Player) => Math.abs(x - HATCH.x) <= HATCH.halfW;
-
-const isSafe = ({ player: { x, y }, layout }: HouseState) =>
-  [-SAFE_MARGIN, SAFE_MARGIN].every((dx) => floorsAt(layout.terrain, x + dx).includes(y));
 
 /** Lays cable from `fromX` to the player and connects the sockets asked for by `input`, if any. */
 function wire(state: HouseState, index: number, fromX: number, input: Input | null): HouseEvent[] {
@@ -164,17 +146,8 @@ function wire(state: HouseState, index: number, fromX: number, input: Input | nu
   return events;
 }
 
-/** Whether the next step ends the pause after a death. */
-export const isRespawnDue = ({ player, respawnIn }: HouseState): boolean => player.mode === 'dead' && respawnIn <= DT;
-
-function stepRespawn(state: HouseState): HouseEvent[] {
-  const due = isRespawnDue(state);
-  state.respawnIn = Math.max(0, state.respawnIn - DT);
-  // Only so that he does not lie in mid-air.
-  stepPlayer(state.player, noInput, state.layout.terrain);
-  if (!due) return [];
-  state.player = createPlayer(state.safe.x, state.safe.y);
+function comeBack(state: HouseState): HouseEvent[] {
+  if (!stepRespawn(state)) return [];
   state.webs = state.webs.filter((web) => !isTouching(web, state.player));
-  state.protectedFor = PROTECTION_SECONDS;
   return [{ type: 'respawned' }];
 }

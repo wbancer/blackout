@@ -12,13 +12,13 @@ test.use({ viewport: { width: 1920, height: 1080 } });
 /** Changes the enemies in the order of the house data. */
 const setEnemies = (page: Page, changes: Partial<Vermin | Bat | Spark>[]) =>
   page.evaluate((list) => {
-    list.forEach((change, i) => Object.assign(window.__game.state.house.enemies[i]!, change));
+    list.forEach((change, i) => Object.assign(window.__game.state.stage.enemies[i]!, change));
   }, changes);
 
 const connectAt = (page: Page, corridor: number, x: number) =>
   page.evaluate(
     ([c, at]) => {
-      const { corridors } = window.__game.state.house;
+      const { corridors } = window.__game.state.stage;
       const old = corridors[c!]!;
       corridors[c!] = { ...old, sockets: old.sockets.map((s) => (s.x === at ? { ...s, connected: true, everConnected: true } : s)) };
     },
@@ -39,7 +39,7 @@ test('vermin and the TV look right', async ({ page }) => {
   await place(page, 1080, corridorFloor(1) - 80);
   await setEnemies(page, [{}, { x: 1080 }]);
   await pass(page, 0.4);
-  expect(await page.evaluate(() => window.__game.state.house.enemies[1]!.mode)).toBe('stunned');
+  expect(await page.evaluate(() => window.__game.state.stage.enemies[1]!.mode)).toBe('stunned');
   await place(page, 1000, corridorFloor(1));
   await pass(page, 0.5);
   await shoot(page, '21-caterpillar-stunned');
@@ -85,9 +85,9 @@ test('vermin and the TV look right', async ({ page }) => {
 const only = (page: Page, kind: string, changes: Partial<Vermin | Bat | Spark>) =>
   page.evaluate(
     ([k, change]) => {
-      const { house } = window.__game.state;
-      house.enemies = house.enemies.filter((e) => e.kind === k).slice(0, 1);
-      Object.assign(house.enemies[0]!, change);
+      const { stage } = window.__game.state;
+      stage.enemies = stage.enemies.filter((e) => e.kind === k).slice(0, 1);
+      Object.assign(stage.enemies[0]!, change);
     },
     [kind, changes] as const,
   );
@@ -149,14 +149,14 @@ test('bat, spider, web and spark look right', async ({ page }) => {
   await shoot(page, '38-spider-floor');
   await pass(page, 3);
   await shoot(page, '39-web');
-  const web = await page.evaluate(() => window.__game.state.house.webs[0]!);
+  const web = await page.evaluate(() => window.__game.state.stage.webs[0]!);
   await place(page, web.x - 10, corridorFloor(0));
   await pass(page, 0.2);
   await page.keyboard.down('ArrowLeft');
   await pass(page, 0.1);
   await page.keyboard.up('ArrowLeft');
   await shoot(page, '40-web-held');
-  expect(await page.evaluate(() => window.__game.state.house.webs[0]!.pulls)).toBe(1);
+  expect(await page.evaluate(() => window.__game.state.stage.webs[0]!.pulls)).toBe(1);
   await connectAt(page, 1, 520);
   await place(page, 800, corridorFloor(1));
   await only(page, 'spider', { corridor: 1, x: 590, y: corridorFloor(1) - 140, facing: -1 });

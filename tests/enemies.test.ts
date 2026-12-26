@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { killPlayer, RESPAWN_SECONDS } from '../src/sim/house/death';
+import { killPlayer } from '../src/sim/house/death';
 import type { HouseDef, VerminDef } from '../src/sim/house/def';
 import { STUN_SECONDS } from '../src/sim/house/enemies/caterpillar';
 import { KICK_SPEED } from '../src/sim/house/enemies/rat';
 import { CHEW_SECONDS, IGNORE_SECONDS, VERMIN, type Vermin } from '../src/sim/house/enemies/vermin';
 import { corridorFloor } from '../src/sim/house/layout';
-import { createHouse, PROTECTION_SECONDS, type HouseEvent, type HouseState } from '../src/sim/house/step';
+import { createHouse, type HouseEvent, type HouseState } from '../src/sim/house/step';
 import { connect } from '../src/sim/house/wiring';
+import { PROTECTION_SECONDS, RESPAWN_SECONDS } from '../src/sim/life';
 import { createPlayer, PLAYER_HALF_W } from '../src/sim/player';
 import type { Input } from '../src/sim/types';
 import { complete, of, oneColumn, run, standAt, tap, twoColumns, types } from './house';
