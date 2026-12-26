@@ -32,8 +32,11 @@ let inAir: FillGradient | undefined;
 
 function drawCone(g: Graphics, light: Light, fill: FillGradient) {
   g.position.set(light.x, light.y);
+  // A shorter cone still fades out towards its end.
+  const scale = light.range / LAMP_REACH;
+  g.scale.set(scale);
   for (const share of LAYERS) {
-    g.poly(lightOutline(light, share).map((p) => ({ x: p.x - light.x, y: p.y - light.y }))).fill(fill);
+    g.poly(lightOutline(light, share).map((p) => ({ x: (p.x - light.x) / scale, y: (p.y - light.y) / scale }))).fill(fill);
   }
 }
 

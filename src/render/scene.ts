@@ -1,9 +1,10 @@
 import type { Container, Renderer } from 'pixi.js';
-import type { GameEvent, Stage } from '../sim/game';
+import type { GameEvent, GameState } from '../sim/game';
+import { createEndingScene } from './ending-scene';
 import { createHouseScene } from './house-scene';
 import { createSewerScene } from './sewer-scene';
 
-/** Picture of one stage, with everything that belongs to it. It keeps the state that it was made for. */
+/** Picture of one stage or of the ending, with everything that belongs to it. It keeps the state that it was made for. */
 export interface Scene {
   view: Container;
   /** To be called before each step of the simulation. */
@@ -16,5 +17,8 @@ export interface Scene {
   destroy(): void;
 }
 
-export const createScene = (stage: Stage, renderer: Renderer): Scene =>
-  stage.kind === 'house' ? createHouseScene(stage) : createSewerScene(stage, renderer);
+/** Picture of where the game is now. */
+export function createScene({ status, stage, houses }: GameState, renderer: Renderer): Scene {
+  if (status === 'won') return createEndingScene(houses);
+  return stage.kind === 'house' ? createHouseScene(stage) : createSewerScene(stage, renderer);
+}

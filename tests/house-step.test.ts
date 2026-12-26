@@ -177,7 +177,7 @@ describe('exit', () => {
   it.each([true, false])('completes the house with Down, Wire held: %s', (wire) => {
     const state = at(2, HATCH + 20);
     state.corridors = state.corridors.map(complete);
-    expect(tap(state, { down: true, wire })).toEqual([{ type: 'houseComplete' }]);
+    expect(tap(state, { down: true, wire })).toEqual([{ type: 'houseComplete', charge: state.charge }]);
     expect(state.status).toBe('complete');
     const { x } = state.player;
     expect(run(state, { right: true }, 0.5)).toEqual([]);

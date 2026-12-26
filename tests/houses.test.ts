@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HOUSES, startFrom } from '../src/data/houses';
-import { FURNISHING_W, type HouseDef } from '../src/sim/house/def';
+import { FURNISHING_W, type EnemyKind, type HouseDef, type RoomDef } from '../src/sim/house/def';
 import { buildHouse, corridorFloor, ROOMS_LEFT, ROOMS_RIGHT, SLAB_H } from '../src/sim/house/layout';
 import { createHouse } from '../src/sim/house/step';
 import { createRng } from '../src/sim/rng';
@@ -26,6 +26,8 @@ it.each([
   ['?house=3', 0],
   ['?house=4', 2],
   ['?house=7', 4],
+  ['?house=8', 5],
+  ['?house=12', 7],
   ['?house=', 0],
   ['?house=x', 0],
 ])('the address "%s" starts at house index %i', (search, index) => {
@@ -37,27 +39,50 @@ it.each([
   ['?seed=5&sewer=1', [0, 'sewer']],
   ['?sewer=3', [0, 'house']],
   // Nothing comes after the last one.
-  ['?sewer=7', [0, 'house']],
+  ['?sewer=10', [6, 'sewer']],
+  ['?sewer=12', [0, 'house']],
 ])('the address "%s" starts at %j', (search, start) => {
   expect(startFrom(search)).toEqual(start);
 });
 
-it('has the enemies that belong to the first houses', () => {
+it('introduces the enemies one by one, and then mixes them', () => {
   const kinds = HOUSES.map((h) => [...new Set(h.enemies.map((e) => e.kind))].sort());
   expect(kinds).toEqual([
     ['caterpillar'],
     ['caterpillar', 'rat'],
     ['bat', 'caterpillar', 'rat'],
     ['bat', 'rat', 'spider'],
-    ['bat', 'caterpillar', 'rat', 'spark', 'spider'],
+    ...Array(4).fill(['bat', 'caterpillar', 'rat', 'spark', 'spider']),
   ]);
   const rats = placed(HOUSES[1]!).filter((e) => e.kind === 'rat');
   expect([0, 1, 2].map((c) => rats.filter((r) => r.corridor === c).length)).toContain(2);
-  for (const kind of ['bat', 'spark']) for (const h of HOUSES) expect(h.enemies.filter((e) => e.kind === kind).length).toBeLessThanOrEqual(1);
+  const count = (kind: EnemyKind) => HOUSES.map((h) => h.enemies.filter((e) => e.kind === kind).length);
+  expect(count('bat')).toEqual([0, 0, 1, 1, 1, 1, 1, 1]);
+  expect(count('spark')).toEqual([0, 0, 0, 0, 1, 1, 1, 2]);
+  expect(count('spider')).toEqual([0, 0, 0, 2, 3, 2, 3, 4]);
+  // Two sparks begin at different mains.
+  expect(HOUSES[7]!.enemies.filter((e) => e.kind === 'spark')).toEqual([{ kind: 'spark' }, { kind: 'spark', from: 'left' }]);
 });
 
-it('has five houses of different shapes', () => {
-  expect(HOUSES.map((h) => [h.number, h.columns, h.rows])).toEqual([[1, 1, 3], [2, 2, 3], [4, 1, 4], [5, 2, 3], [7, 2, 4]]);
+it('has eight houses of different shapes', () => {
+  expect(HOUSES.map((h) => [h.number, h.columns, h.rows])).toEqual([
+    [1, 1, 3],
+    [2, 2, 3],
+    [4, 1, 4],
+    [5, 2, 3],
+    [7, 2, 4],
+    [8, 1, 5],
+    [10, 2, 4],
+    [12, 2, 5],
+  ]);
+});
+
+it('furnishes no room of the last three houses like another one', () => {
+  const rooms = HOUSES.flatMap((h) => h.rooms);
+  const first = rooms.indexOf(HOUSES[5]!.rooms[0]!);
+  const content = ({ appliances, furniture }: RoomDef) => [...appliances, ...furniture].sort((a, b) => a.x - b.x).map((f) => f.kind);
+  const isAlike = (a: RoomDef, b: RoomDef) => a !== b && a.lamps.length === b.lamps.length && content(a).join() === content(b).join();
+  for (const room of rooms.slice(first)) expect(rooms.filter((other) => isAlike(room, other))).toEqual([]);
 });
 
 it('is finished in house 1 by a scripted player who takes no notice of its enemies', () => {

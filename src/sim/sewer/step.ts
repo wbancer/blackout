@@ -1,5 +1,5 @@
 import { DT } from '../constants';
-import { createLife, kill, rememberSafe, stepRespawn, type Life, type LifeEvent } from '../life';
+import { createLife, kill, rememberSafe, stepBattery, stepRespawn, type Life, type LifeEvent } from '../life';
 import { stepPlayer } from '../player';
 import type { Rng } from '../rng';
 import type { Input } from '../types';
@@ -76,6 +76,7 @@ export function stepSewer(state: SewerState, input: Input, rng: Rng): SewerEvent
   if (state.raft) stepRaft(state, state.raft);
   const events = state.player.mode === 'dead' ? comeBack(state) : stepElectrician(state, input);
   if (events.some((e) => e.type === 'sewerComplete')) return events;
+  if (stepBattery(state)) events.push(...kill(state, 'battery'));
   // These do not stop while the player is dead.
   return [
     ...events,
@@ -110,8 +111,8 @@ function stepElectrician(state: SewerState, input: Input): SewerEvent[] {
 }
 
 /** Finds the wall that the lamp shines on. */
-function lookAhead({ player, layout, found }: SewerState): SewerEvent[] {
-  const light = lampLight(player, layout);
+function lookAhead({ player, layout, charge, found }: SewerState): SewerEvent[] {
+  const light = lampLight(player, layout, charge);
   if (light === null || light.wall === null || found[light.wall]) return [];
   found[light.wall] = true;
   return [{ type: 'wallFound', wall: light.wall, x: light.x + light.facing * light.reach, y: light.bottom }];

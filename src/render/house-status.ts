@@ -71,13 +71,13 @@ export function createHouseStatus() {
 
   return {
     view,
-    hints: 'Move: arrows    Jump: Space    Down: duck    Hold Shift/X: lay cable, + Up/Down: connect',
-    /** Returns the message for the player. */
-    update(state: HouseState, seconds: number): string {
+    hints: 'Move: arrows    Jump: Space    Down: duck\nHold Shift/X: lay cable, + Up/Down: connect',
+    /** Returns the message for the player. `news` can wait only for what is urgent. */
+    update(state: HouseState, seconds: number, news: string | null): string {
       const { corridors, def } = state;
       number.text = `House ${def.number}`;
       live.text = `Live ${corridors.filter((c) => c.live).length}/${corridors.length}`;
-      return urgent(state) ?? enemyHint(state, seconds) ?? message(state);
+      return urgent(state) ?? news ?? enemyHint(state, seconds) ?? message(state);
     },
   };
 }

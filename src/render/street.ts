@@ -127,12 +127,13 @@ export function createStreetHouse({ number, x }: StreetHouse, open: boolean): Co
 }
 
 /** Enamel plate with a building number. */
-function createSign(number: number, x: number, y: number, size: number, open: boolean): Container {
+export function createSign(number: number, x: number, y: number, size: number, open: boolean): Container {
   const view = new Container();
   view.position.set(x, y);
-  const plate = new Graphics().roundRect(-size * 0.6, -size / 2, size * 1.2, size, 7).fill(open ? 0x14603a : 0x23366e);
-  plate.roundRect(-size * 0.6 + 3, -size / 2 + 3, size * 1.2 - 6, size - 6, 5).stroke({ width: 2.5, color: open ? LIVE_GREEN : CREAM });
-  const text = createText({ fontSize: size * 0.74, fontWeight: 'bold', fill: 0xffffff });
+  const [w, fontSize] = number > 9 ? [size * 1.35, size * 0.66] : [size * 1.2, size * 0.74];
+  const plate = new Graphics().roundRect(-w / 2, -size / 2, w, size, 7).fill(open ? 0x14603a : 0x23366e);
+  plate.roundRect(-w / 2 + 3, -size / 2 + 3, w - 6, size - 6, 5).stroke({ width: 2.5, color: open ? LIVE_GREEN : CREAM });
+  const text = createText({ fontSize, fontWeight: 'bold', fill: 0xffffff });
   text.text = String(number);
   text.anchor.set(0.5);
   view.addChild(plate, text);

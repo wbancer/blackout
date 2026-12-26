@@ -2,6 +2,7 @@ import { DT } from '../../constants';
 import { PLAYER_HALF_W, playerBody, type Player } from '../../player';
 import { pick, type Rng } from '../../rng';
 import { killPlayer } from '../death';
+import type { SparkDef } from '../def';
 import { CABLE_H, corridorFloor, MAINS_X } from '../layout';
 import type { HouseEvent, HouseState } from '../step';
 
@@ -37,9 +38,9 @@ export interface Spark {
 
 const cableY = (corridor: number) => corridorFloor(corridor) - CABLE_H;
 
-/** Far from where the player comes in. */
-export function createSpark(): Spark {
-  const [x, y] = [MAINS_X[1], cableY(0)];
+/** Far from where the player comes in: at the top, and the first one on the right. */
+export function createSpark({ from }: SparkDef): Spark {
+  const [x, y] = [MAINS_X[from === 'left' ? 0 : 1], cableY(0)];
   return { kind: 'spark', x, y, mode: 'running', lead: { x, y: y + LEAD, dx: 0, dy: 1 }, corners: [], phase: 0 };
 }
 

@@ -35,10 +35,10 @@ export function drawHead(g: Graphics, top: number, fromBehind = false): void {
 }
 
 /** Headlamp on the front of the cap. */
-function drawLamp(g: Graphics, top: number) {
+function drawLamp(g: Graphics, top: number, lit = true) {
   g.roundRect(-12, top + 6, 22, 3.5, 1).fill(STRAP);
   g.roundRect(7, top + 1, 9, 11, 3).fill(0x3c4250);
-  g.roundRect(13, top + 2, 5, 9, 2.5).fill(0xfffbe0);
+  g.roundRect(13, top + 2, 5, 9, 2.5).fill(lit ? 0xfffbe0 : 0x59606e);
 }
 
 /** Seconds until the cap lies still. */
@@ -150,5 +150,5 @@ export function drawPlayer(g: Graphics, player: Readonly<Player>, wiring: boolea
 
   const top = -(ducking ? DUCK_H : PLAYER_H);
   drawHead(g, top, climbing);
-  if (lamp) drawLamp(g, top);
+  if (lamp) drawLamp(g, top, player.deathCause === null);
 }

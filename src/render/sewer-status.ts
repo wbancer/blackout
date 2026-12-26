@@ -44,7 +44,7 @@ function raftHint({ player, layout: { crossing }, raft }: SewerState): string | 
 
 /** What the player needs to know right now. */
 function message(state: SewerState): string {
-  const { player, layout } = state;
+  const { player, layout, charge } = state;
   const { number, x } = layout.goal;
   if (player.mode === 'dead') return '';
   if (houseAtHatch(state)) return `Locked: your key fits house ${number}`;
@@ -52,7 +52,7 @@ function message(state: SewerState): string {
   if (hint) return hint;
   if (player.mode === 'ladder') return 'Up/Down: climb    Left/Right at a floor: step off';
   if (player.y === tierFloor(0) && Math.abs(x - player.x) < COLUMN_W) return `House ${number}! Climb up and open it`;
-  const light = lampLight(player, layout);
+  const light = lampLight(player, layout, charge);
   if (light?.wall != null && light.reach < NEAR_WALL) return 'Dead end? Try another ladder';
   return `Find house ${number}`;
 }
@@ -89,12 +89,12 @@ export function createSewerStatus() {
 
   return {
     view,
-    hints: 'Move: arrows    Jump: Space    Down: duck    Up/Down at a ladder: climb',
-    /** Returns the message for the player. */
-    update(state: SewerState, seconds: number): string {
+    hints: 'Move: arrows    Jump: Space    Down: duck\nUp/Down at a ladder: climb',
+    /** Returns the message for the player. `news` can wait only for what is urgent. */
+    update(state: SewerState, seconds: number, news: string | null): string {
       key.text = String(state.layout.goal.number);
       house.text = String(houseOverhead(state).number);
-      return urgent(state) ?? eggHint(state, seconds) ?? message(state);
+      return urgent(state) ?? news ?? eggHint(state, seconds) ?? message(state);
     },
   };
 }

@@ -7,7 +7,7 @@ const HALF_CELL = cellX(0) - MAINS_X[0];
 const PLATE = 0x20232c;
 
 /** Glow, core and highlight of a live cable, widest first. */
-const LIVE_STROKES = [
+export const LIVE_STROKES = [
   { width: 30, color: CABLE_LIVE, alpha: 0.1 },
   { width: 18, color: CABLE_LIVE, alpha: 0.2 },
   { width: 8, color: CABLE_LIVE },

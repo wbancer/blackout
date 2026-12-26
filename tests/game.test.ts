@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HOUSES } from '../src/data/houses';
 import { SIM_HZ } from '../src/sim/constants';
-import { createGame, GAME_OVER_LOCK, pointsFor, START_LIVES, stepGame, type GameEvent, type GameState } from '../src/sim/game';
+import { createGame, ENDING_SECONDS, GAME_OVER_LOCK, pointsFor, START_LIVES, stepGame, win, type GameEvent, type GameState } from '../src/sim/game';
 import type { HouseDef } from '../src/sim/house/def';
 import { corridorFloor, HATCH } from '../src/sim/house/layout';
 import { connect, disconnect, lay } from '../src/sim/house/wiring';
@@ -10,9 +10,9 @@ import { createPlayer } from '../src/sim/player';
 import { createBulb } from '../src/sim/sewer/bulb';
 import { noInput, type Input } from '../src/sim/types';
 import { botInput } from './bot';
+import { gameInput } from './game-bot';
 import { houseOf } from './house';
 import { sewerOf } from './sewer';
-import { sewerBotInput } from './sewer-bot';
 
 const house = (number: number): HouseDef => ({
   number,
@@ -55,7 +55,7 @@ function loseAllLives(state: GameState): GameEvent[] {
   return [...die(state), ...run(state, {}, RESPAWN_SECONDS + 0.05)];
 }
 
-const waitForLock = (state: GameState) => run(state, {}, GAME_OVER_LOCK);
+const waitForLock = (state: GameState) => run(state, {}, state.lockedFor);
 
 describe('createGame', () => {
   it('starts with six lives, no points and the first house', () => {
@@ -122,10 +122,10 @@ describe('score', () => {
     expect(state).toMatchObject({ score: 500, lives: START_LIVES + 1 });
   });
 
-  it('gives 1000 for a complete house', () => {
+  it('gives 1999 for a complete house with the battery still full', () => {
     const state = newGame();
     expect(types(finishHouse(state))).toEqual(['houseComplete']);
-    expect(state.score).toBe(1000);
+    expect(state.score).toBe(1999);
   });
 });
 
@@ -168,13 +168,35 @@ describe('going on after a house', () => {
     finishHouse(state);
     tap(state);
     tap(state, { jump: true });
-    expect(state).toMatchObject({ score: 1000, lives: 5 });
+    expect(state).toMatchObject({ score: 1999, lives: 5 });
   });
 
   it('wins with the last house', () => {
     const state = newGame(1);
     expect(types(finishHouse(state))).toEqual(['houseComplete', 'won']);
-    expect(state).toMatchObject({ status: 'won', score: 1000 });
+    expect(state).toMatchObject({ status: 'won', score: 1999 });
+  });
+});
+
+describe('the ending', () => {
+  it('ignores Space for as long as the houses light up, and then begins a new game with it', () => {
+    expect(ENDING_SECONDS).toBe(6);
+    const state = newGame(1);
+    finishHouse(state);
+    for (let t = 0; t < ENDING_SECONDS - 0.1; t += 2 / SIM_HZ) expect([...tap(state, { jump: true }), ...tap(state)]).toEqual([]);
+    expect(state.status).toBe('won');
+    run(state, {}, 0.1);
+    expect(types(tap(state, { jump: true }))).toEqual(['houseStarted']);
+    expect(state).toMatchObject({ status: 'playing', score: 0, lives: START_LIVES, houseIndex: 1 });
+  });
+
+  it('can be shown at once, and leads to house 1', () => {
+    const state = newGame();
+    expect(win(state)).toEqual({ type: 'won' });
+    expect(state).toMatchObject({ status: 'won', lockedFor: ENDING_SECONDS });
+    waitForLock(state);
+    tap(state, { jump: true });
+    expect(state).toMatchObject({ status: 'playing', houseIndex: 0, stage: { kind: 'house' } });
   });
 });
 
@@ -280,9 +302,9 @@ describe('the sewer between two houses', () => {
     expect(rafts).toEqual(HOUSES.slice(1).map((_, i) => i > 0));
   });
 
-  it('has two crocodiles at first, and one more every time', () => {
+  it('has two crocodiles at first and one more every time, but not too many for its length', () => {
     const counts = HOUSES.slice(1).map((_, i) => sewerOf(createGame(HOUSES, 3, i, 'sewer')).crocodiles.length);
-    expect(counts).toEqual([2, 3, 4, 5]);
+    expect(counts).toEqual([2, 3, 4, 5, 4, 7, 8]);
   });
 
   it('has bulbs, which are worth a life and 500 points', () => {
@@ -308,8 +330,6 @@ describe('the sewer between two houses', () => {
 describe('all houses, enemies aside', () => {
   const peaceful = HOUSES.map((h) => ({ ...h, enemies: [] }));
 
-  const play = ({ stage }: GameState) => (stage.kind === 'house' ? botInput(stage) : sewerBotInput(stage));
-
   /** One step without crocodiles. */
   const calmly = (state: GameState, input: Input) => {
     if (state.stage.kind === 'sewer') state.stage.crocodiles = [];
@@ -329,10 +349,10 @@ describe('all houses, enemies aside', () => {
     while (houseOf(state).player.y > corridorFloor(0)) press({ ...noInput, up: true, right: houseOf(state).player.mode !== 'ladder' });
     while (state.lives === START_LIVES) press({ ...noInput, left: true, jump: true });
     for (let i = 0; state.status !== 'won' && i < 240 * HOUSES.length * SIM_HZ; i++) {
-      press(state.status === 'playing' ? play(state) : { ...noInput, jump: i % 2 === 0 });
+      press(gameInput(state, i));
     }
     const won = structuredClone(state);
-    press(noInput);
+    while (state.lockedFor > 0) press(noInput);
     press({ ...noInput, jump: true });
     for (let i = 0; i < 5 * SIM_HZ; i++) press(botInput(houseOf(state)));
     return { state, won, inputs, events };
@@ -345,7 +365,10 @@ describe('all houses, enemies aside', () => {
     expect(won).toMatchObject({ status: 'won', lives: START_LIVES - 1 + tvs, houseIndex: HOUSES.length - 1 });
     const sockets = HOUSES.flatMap((h) => h.rooms).flatMap((r) => [...r.lamps, ...r.appliances]).length;
     const corridors = HOUSES.reduce((n, h) => n + h.rows + 1, 0);
-    expect(won.score).toBe(10 * sockets + 250 * corridors + 1000 * HOUSES.length + 500 * (HOUSES.length - 1) + 500 * tvs);
+    const charges = events.flatMap((e) => (e.type === 'houseComplete' ? [Math.floor(e.charge / 10)] : []));
+    expect(charges).toHaveLength(HOUSES.length);
+    const forCharge = charges.reduce((a, b) => a + b);
+    expect(won.score).toBe(10 * sockets + 250 * corridors + 1000 * HOUSES.length + forCharge + 500 * (HOUSES.length - 1) + 500 * tvs);
     expect(types(events).filter((t) => t === 'houseStarted')).toHaveLength(HOUSES.length);
     expect(types(events).filter((t) => t === 'sewerStarted')).toHaveLength(HOUSES.length - 1);
   });

@@ -1,10 +1,11 @@
 import { Container, Graphics } from 'pixi.js';
+import { WORLD_W } from '../sim/constants';
 import { pointsFor, type GameEvent } from '../sim/game';
 import type { Enemy } from '../sim/house/enemies/step';
 import { corridorFloor } from '../sim/house/layout';
 import type { HouseState } from '../sim/house/step';
 import { webHolding } from '../sim/house/web';
-import { PLAYER_H, type Player } from '../sim/player';
+import { approach, PLAYER_H, type Player } from '../sim/player';
 import { drawBat } from './actors/bat';
 import { drawCaterpillar } from './actors/caterpillar';
 import { createPictures } from './actors/pictures';
@@ -20,7 +21,7 @@ import { drawChewing, socketY } from './corridor';
 import { createEffects, type Effects } from './effects';
 import { createHouseView } from './house';
 import { createMotion } from './motion';
-import { AMBER, CREAM, LIVE_GREEN } from './paint';
+import { ALARM, AMBER, CREAM, LIVE_GREEN } from './paint';
 import { createPlayerView } from './player-view';
 import type { Scene } from './scene';
 
@@ -28,6 +29,10 @@ const DUST = 0xc9cdd6;
 const VENOM = 0x9be04a;
 /** Between two flakes that fall from a chewed connection. */
 const CRUMB_SECONDS = 0.05;
+
+/** The dark that comes over the house when the battery is empty, and how fast it does. */
+const GLOOM = 0.72;
+const GLOOM_SECONDS = 0.25;
 
 /** Between two glowing flakes that a spark leaves behind. */
 const TRAIL_SECONDS = 0.025;
@@ -56,11 +61,13 @@ export function createHouseScene(state: HouseState): Scene {
   const tvs = createPictures(drawTv);
   const webs = new Graphics();
   const enemies = createPictures(drawEnemy);
+  const gloom = new Graphics().rect(0, 0, WORLD_W, height).fill(0x04060e);
+  gloom.alpha = 0;
   const player = createPlayerView();
   const effects = createEffects();
   const camera = createCamera(height, state.player.y);
   const level = new Container();
-  level.addChild(house.view, chewing, tvs.view, enemies.view, player.view, webs, effects.view);
+  level.addChild(house.view, chewing, tvs.view, enemies.view, gloom, player.view, webs, effects.view);
   const view = new Container();
   view.addChild(backdrop.view, level);
   const motion = createMotion();
@@ -115,6 +122,8 @@ export function createHouseScene(state: HouseState): Scene {
       enemies.update(state.enemies, motion, alpha, time);
       showWebs(shown);
       leaveTrail();
+      const isDark = state.player.deathCause === 'battery';
+      gloom.alpha = approach(gloom.alpha, isDark ? GLOOM : 0, (GLOOM * seconds) / GLOOM_SECONDS);
       player.update(state, shown, state.wiring);
       // In a web he leans from side to side.
       if (webHolding(state)) player.view.rotation = 0.13 * shown.facing + 0.03 * Math.sin(time * 30);
@@ -152,7 +161,8 @@ function showEvent(effects: Effects, event: GameEvent, { player }: HouseState) {
       if (event.cause === 'spark') {
         effects.zap(player.x, player.y, (g) => drawPlayerBones(g, player.facing), PLAYER_H / 2);
         effects.burst(player.x, player.y - 40, 0xffffff, 26, 520);
-      } else if (event.cause === 'spider') effects.burst(player.x, player.y - 40, VENOM, 26, 380);
+      } else if (event.cause === 'battery') effects.popup(player.x, above, 'Battery empty', ALARM);
+      else if (event.cause === 'spider') effects.burst(player.x, player.y - 40, VENOM, 26, 380);
       break;
     case 'ratFell':
       effects.burst(event.x, event.y, DUST, 18, 300);

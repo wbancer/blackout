@@ -1,7 +1,10 @@
+import { LOW_CHARGE } from '../battery';
 import { DUCK_H, PLAYER_H, type Player } from '../player';
 import { SEWER_SLAB_H, TIER_H, tierAt, tierFloor, type SewerLayout } from './layout';
 
 export const LAMP_REACH = 420;
+/** The same at the very end of a charge. */
+export const LAMP_REACH_EMPTY = 160;
 /** Where the lamp sits: below the top of the helmet, and in front of its middle. */
 const LAMP_DOWN = 7;
 const LAMP_FORWARD = 12;
@@ -27,20 +30,26 @@ export interface Light {
   /** Ceiling and floor of the tier. */
   top: number;
   bottom: number;
+  /** How far it gets where nothing is in its way. */
+  range: number;
   /** How far it gets straight ahead. */
   reach: number;
   /** Index of the wall it falls on. */
   wall: number | null;
 }
 
-/** What the lamp of the player shines on; null when it is out. */
-export function lampLight({ x: feet, y, facing, ducking, mode }: Player, { walls, width }: SewerLayout): Light | null {
+/** A low battery makes the light shorter. */
+const rangeAt = (charge: number) => LAMP_REACH_EMPTY + (LAMP_REACH - LAMP_REACH_EMPTY) * Math.min(1, charge / LOW_CHARGE);
+
+/** What the lamp of the player shines on, with so much left in the battery; null when it is out. */
+export function lampLight({ x: feet, y, facing, ducking, mode }: Player, { walls, width }: SewerLayout, charge: number): Light | null {
   if (mode === 'dead') return null;
   const x = feet + facing * LAMP_FORWARD;
   const height = y - (ducking ? DUCK_H : PLAYER_H) + LAMP_DOWN;
   const tier = tierAt(height);
   const bottom = tierFloor(tier);
   const top = bottom - TIER_H + SEWER_SLAB_H;
+  const range = rangeAt(charge);
   const light: Light = {
     x,
     y: Math.max(height, top),
@@ -48,7 +57,8 @@ export function lampLight({ x: feet, y, facing, ducking, mode }: Player, { walls
     tier,
     top,
     bottom,
-    reach: Math.min(LAMP_REACH, facing > 0 ? width - x : x),
+    range,
+    reach: Math.min(range, facing > 0 ? width - x : x),
     wall: null,
   };
   walls.forEach((wall, i) => {
@@ -61,9 +71,9 @@ export function lampLight({ x: feet, y, facing, ducking, mode }: Player, { walls
 }
 
 /** How far the light gets at an angle, which is positive below the middle of the cone. */
-function rayLength({ y, top, bottom, reach }: Light, angle: number): number {
+function rayLength({ y, top, bottom, range, reach }: Light, angle: number): number {
   const toSlab = angle === 0 ? Infinity : (angle > 0 ? bottom - y : y - top) / Math.sin(Math.abs(angle));
-  return Math.min(LAMP_REACH, reach / Math.cos(angle), toSlab);
+  return Math.min(range, reach / Math.cos(angle), toSlab);
 }
 
 /** Whether light falls on a point. */

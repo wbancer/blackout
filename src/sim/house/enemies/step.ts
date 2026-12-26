@@ -22,7 +22,7 @@ function createEnemy(def: EnemyDef): Enemy {
     case 'bat':
       return createBat();
     case 'spark':
-      return createSpark();
+      return createSpark(def);
   }
 }
 

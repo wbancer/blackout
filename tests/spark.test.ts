@@ -35,6 +35,11 @@ describe('the way of the spark', () => {
     expect(spark.lead.y - spark.y).toBeCloseTo(LEAD);
   });
 
+  it('begins at the top of the left main where the house says so, all else alike', () => {
+    const [right, left] = standAt(oneColumn(SPARK, { ...SPARK, from: 'left' }), 2, 100).enemies as [Spark, Spark];
+    expect(left).toEqual({ ...right, x: LEFT, lead: { ...right.lead, x: LEFT } });
+  });
+
   it('is up and down the same main at 260 while no corridor is live', () => {
     const { state, spark } = scene(2, 100);
     const ys: number[] = [];

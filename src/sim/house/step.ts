@@ -1,5 +1,5 @@
 import { DT } from '../constants';
-import { createLife, rememberSafe, stepRespawn, type Life, type LifeEvent } from '../life';
+import { createLife, rememberSafe, stepBattery, stepRespawn, type Life, type LifeEvent } from '../life';
 import { stepPlayer, type Player } from '../player';
 import type { Rng } from '../rng';
 import type { Input } from '../types';
@@ -47,7 +47,7 @@ export type HouseEvent =
   | { type: 'tvAwake'; x: number; y: number }
   | { type: 'tvCaught'; x: number; y: number }
   | { type: 'tvEscaped' }
-  | { type: 'houseComplete' };
+  | { type: 'houseComplete'; /** Left in the battery. */ charge: number };
 
 /** Corridor c feeds the lamps of the row below it and the appliances of the row above it. */
 function createCorridors({ rows, columns, rooms }: HouseDef): Corridor[] {
@@ -83,6 +83,7 @@ export function stepHouse(state: HouseState, input: Input, rng: Rng): HouseEvent
   if (state.status === 'complete') return [];
   const events = state.player.mode === 'dead' ? comeBack(state) : [...struggle(state, input), ...stepElectrician(state, input)];
   if (events.some((e) => e.type === 'houseComplete')) return events;
+  if (stepBattery(state)) events.push(...killPlayer(state, 'battery'));
   // These do not stop while the player is dead.
   return [...events, ...stepEnemies(state, rng), ...stepTvs(state)];
 }
@@ -116,7 +117,7 @@ function stepElectrician(state: HouseState, input: Input): HouseEvent[] {
   state.wiring = input.wire && corridor !== null && isBetweenMains(player.x);
   if (input.down && grounded && corridor === layout.rows && isExitOpen(state) && isOnHatch(player)) {
     state.status = 'complete';
-    return [{ type: 'houseComplete' }];
+    return [{ type: 'houseComplete', charge: state.charge }];
   }
   return input.wire && corridor !== null ? wire(state, corridor, fromX, grounded ? input : null) : [];
 }

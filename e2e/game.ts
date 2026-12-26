@@ -98,6 +98,7 @@ export async function open(page: Page, path = '/'): Promise<string[]> {
   await page.goto(path);
   // The page has loaded before the renderer is ready.
   await page.waitForFunction(() => window.__game);
-  await expect.poll(async () => (await player(page)).mode).toBe('ground');
+  // In the ending there is no player to wait for.
+  if ((await progress(page)).status === 'playing') await expect.poll(async () => (await player(page)).mode).toBe('ground');
   return errors;
 }

@@ -42,7 +42,7 @@ export function layEgg(state: SewerState, wallX: number, floor: number, rng: Rng
 
 /** Hatches those that the lamp has shone on for long enough. */
 export function stepEggs(state: SewerState, rng: Rng): SewerEvent[] {
-  const light = lampLight(state.player, state.layout);
+  const light = lampLight(state.player, state.layout, state.charge);
   if (!light) return [];
   for (const egg of state.eggs) if (isEggLit(light, egg)) egg.lit += DT;
   const ripe = state.eggs.filter((egg) => egg.lit >= HATCH_SECONDS);

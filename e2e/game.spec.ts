@@ -28,13 +28,17 @@ test('starts at the house in the address, lights it up, and wins with the last o
   await page.waitForTimeout(3000);
   await page.screenshot({ path: `${SHOTS}/13-house2-bottom.png` });
 
-  await open(page, '/?house=7');
+  await open(page, '/?house=12');
   await calm(page);
-  await wire(page, [0, 1, 2, 3, 4]);
+  await wire(page, [0, 1, 2, 3, 4, 5]);
   await page.evaluate(() => Object.assign(window.__game.state, { score: 137_920 }));
-  await place(page, HATCH.x, corridorFloor(4));
+  await place(page, HATCH.x, corridorFloor(5));
   await page.keyboard.down('ArrowDown');
-  await expect.poll(() => progress(page)).toEqual({ status: 'won', score: 138_920, lives: 6, number: 7 });
+  await expect.poll(() => progress(page)).toMatchObject({ status: 'won', lives: 6, number: 12 });
+  // With a tenth of what is left in the battery on top.
+  const { score } = await progress(page);
+  expect(score).toBeGreaterThan(138_920 + 700);
+  expect(score).toBeLessThan(138_920 + 1000);
   await page.keyboard.up('ArrowDown');
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}/15-won.png` });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FULL_CHARGE } from '../src/sim/battery';
 import { createPlayer, DUCK_H, PLAYER_H, type Player } from '../src/sim/player';
 import { isLit, LAMP_REACH, lampLight, lightOutline } from '../src/sim/sewer/lamp';
 import { tierFloor, WALL_W } from '../src/sim/sewer/layout';
@@ -8,7 +9,7 @@ const layout = smallSewer();
 const FACE = 3 * 240 - WALL_W / 2;
 /** Someone on tier 0, unless told otherwise. */
 const light = (x: number, facing: 1 | -1, changes: Partial<Player> = {}) =>
-  lampLight({ ...createPlayer(x, tierFloor(0)), mode: 'ground', facing, ...changes }, layout)!;
+  lampLight({ ...createPlayer(x, tierFloor(0)), mode: 'ground', facing, ...changes }, layout, FULL_CHARGE)!;
 const wallSeen = (...at: Parameters<typeof light>) => light(...at).wall;
 
 describe('the headlamp', () => {
@@ -20,7 +21,7 @@ describe('the headlamp', () => {
   });
 
   it('is out when he is dead', () => {
-    expect(lampLight({ ...createPlayer(500, tierFloor(0)), mode: 'dead' }, layout)).toBeNull();
+    expect(lampLight({ ...createPlayer(500, tierFloor(0)), mode: 'dead' }, layout, FULL_CHARGE)).toBeNull();
   });
 
   it('reaches 420 far, or up to the first wall, which it finds', () => {

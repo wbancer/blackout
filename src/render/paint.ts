@@ -5,6 +5,7 @@ export const CABLE = 0x9c3a88;
 export const CABLE_LIVE = 0xff62e2;
 export const LIVE_GREEN = 0x6be08a;
 export const CREAM = 0xf6ead2;
+export const ALARM = 0xff5a3c;
 
 const css = (color: number, alpha: number) =>
   `rgba(${color >> 16}, ${(color >> 8) & 255}, ${color & 255}, ${alpha})`;

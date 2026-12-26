@@ -15,7 +15,7 @@ House complete → overlay, Space → sewer under that house → climb to the ho
 
 ## Walls
 - Block one tier at a column boundary, from slab to slab. New and random every time. [S]
-- **Not drawn until found:** a wall is found when the headlamp reaches it: same tier, on the side he faces, within 420, no other wall before it. [S] A found wall stays visible as a faint outline when out of the light. [D]
+- **Not drawn until found:** a wall is found when the headlamp reaches it: same tier, on the side he faces, within 420 (less with a low battery, see [GAME.md](GAME.md)), no other wall before it. [S] A found wall stays visible as a faint outline when out of the light. [D]
 - The generator lays a route from start to goal first, with runs of 2-4 columns ended by walls and changes of tier by ladder, then adds decoy ladders and walls off the route. A route always exists. [D]
 - Dead ends mean going back and trying another ladder. [S] Never more than about 6 columns of detour. [D]
 
@@ -31,7 +31,7 @@ House complete → overlay, Space → sewer under that house → climb to the ho
 - The raft hangs with a ring at its mast on a rope between two posts: so it is seen to come back. A lantern on it makes it stand out in the dark. Both are on the screen from the lowest dry tier. [D]
 
 ## Headlamp
-A cone of light from the helmet in the direction he faces, 420 long, plus a small glow around him. The rest is dim, not black: slabs, ladders, water, and crocodiles with glowing eyes stay recognisable, as they were in the original. Walls stop the light. [S/D]
+A cone of light from the helmet in the direction he faces, 420 long, shorter with a low battery, plus a small glow around him. The rest is dim, not black: slabs, ladders, water, and crocodiles with glowing eyes stay recognisable, as they were in the original. Walls stop the light. [S/D]
 
 ## Crocodiles
 - 170 long, 44 high, speed 110, walk along one dry tier. Walls do not stop them: they have a low gap that only they fit through. [S] The gap is drawn only in walls already found; a wall not found yet shows nothing when one walks through it. [D]
@@ -40,7 +40,7 @@ A cone of light from the helmet in the direction he faces, 420 long, plus a smal
 - Overtaking one: landing on its back bounces, low by itself, as high as a full jump with Space held: 90 above the floor, just below the ceiling. Pushing off like that makes the crocodile stop for 0.5 s, without which there is next to no moment from which the jump clears the jaws. That vaults over them, if he comes down on the front half of the back: take-off up to 52 behind the tail, 300 ms. Too early, and he comes down on the jaws. [D]
 - Turn at the ends of their beat, or after 5-9 s, but only after standing still for 0.5 s, and never within 260 of the player: they walk on until he is farther away, whatever tier he is on. Only at the closed ends of the sewer they have to. [D]
 - **They turn round their jaws:** those stay where they are and the body swings over to the other side. So the jaws never move faster than a crocodile walks, and cannot suddenly be on someone who stands behind the tail, not even at a closed end: they are then a body length (115) away from him, more than a second. Someone who stands *inside* the body there has the half second of the turn to leave. [D]
-- None within 700 of the start. 2 in the first sewer, one more in each later one. [D]
+- None within 700 of the start. 2 in the first sewer, one more in each later one, but at most 4 per building number of distance: 2, 3, 4, 5, 4, 7, 8. [D]
 - Placement: the sewer beyond those 700 is cut into as many stretches as there are crocodiles, one in each, neighbours on different tiers. Two on one tier are at least three stretches apart, so the player is never caught between two. Behind him, in the first 700, there are none. [D]
 - Stepping off a ladder: nobody is bitten by what he could not see. The eyes glow above the darkness on every tier, the screen shows about 600 or more to each side of him, which takes a crocodile 5 s, and what he sees stays true, as none turns within 260 of him while he climbs. [D]
 
@@ -54,8 +54,8 @@ A cone of light from the helmet in the direction he faces, 420 long, plus a smal
 - It ends at the first wall: a wall shelters from it just as it keeps the light from the egg. So it is always gone after a run of 4 columns at most. [D]
 
 ## Death
-As in houses: back at the last safe spot on a dry tier after 1 s, 2 s of protection. Causes: 'croc', 'creature', 'water'. Water kills in spite of protection, like a fall. After it he returns to the top of the ladder that he came down, on the lowest dry tier; the raft is never a safe spot.
+As in houses: back at the last safe spot on a dry tier after 1 s, 2 s of protection. Causes: 'croc', 'creature', 'water', 'battery'. Water kills in spite of protection, like a fall. After it he returns to the top of the ladder that he came down, on the lowest dry tier; the raft is never a safe spot.
 
 After a bite he returns right behind the jaws, as these have walked on for a second. Should jaws stand on the safe spot, the protection covers him: a crocodile never stands still for longer than 0.5 s, and in 2 s he runs 600. [D]
 
-`npm run difficulty`, for a bot that knows the way and takes no notice of crocodiles: 0.6, 1.0, 0.9 and 1.6 deaths per sewer (1 to 2, 2 to 4, 4 to 5, 5 to 7), none of them in the water, in 27, 66, 38 and 66 s. The raft and the ways to it add 10 to 12 s to that; he spends 7 to 22 s below the dry tiers, 14 as a rule.
+`npm run difficulty`, for a bot that knows the way and takes no notice of crocodiles: 0.6, 1.0, 0.9, 1.6, 0.9, 2.2 and 2.4 deaths per sewer (1 to 2, 2 to 4, 4 to 5, 5 to 7, 7 to 8, 8 to 10, 10 to 12), none of them in the water, in 27, 66, 38, 66, 38, 66 and 67 s. The raft and the ways to it add 10 to 12 s to that; he spends 7 to 22 s below the dry tiers, 14 as a rule.

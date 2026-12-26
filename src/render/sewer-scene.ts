@@ -20,7 +20,7 @@ import { createCamera, createSideCamera } from './camera';
 import { createDarkness } from './darkness';
 import { createEffects } from './effects';
 import { createMotion } from './motion';
-import { AMBER, createText, drawGlow, LIVE_GREEN } from './paint';
+import { ALARM, AMBER, createText, drawGlow, LIVE_GREEN } from './paint';
 import { createPlayerView } from './player-view';
 import type { Scene } from './scene';
 import { createTunnels, drawGap, drawWall, drawWallOutline, GAP_H, PIECE_W } from './sewer';
@@ -131,6 +131,11 @@ export function createSewerScene(state: SewerState, renderer: Renderer): Scene {
             effects.burst(at.x, WATER_Y, 0xffffff, 14, 420);
             break;
           }
+          if (event.cause === 'battery') {
+            // This is what the dark is about.
+            effects.popup(at.x, at.y - PLAYER_H - 30, 'Battery empty', ALARM);
+            break;
+          }
           // His lamp is out, so he would hardly be seen in the dark.
           bright.addChild(player.view);
           if (event.cause === 'croc') effects.burst(at.x, at.y - 40, 0x2f6fe0, 22, 420);
@@ -170,7 +175,7 @@ export function createSewerScene(state: SewerState, renderer: Renderer): Scene {
       sky.scroll(side.x);
       for (const { view: part, left, right } of [...pieces, ...buildings]) part.visible = right > side.x && left < side.x + WORLD_W;
 
-      light = lampLight(shown, state.layout);
+      light = lampLight(shown, state.layout, state.charge);
       showWalls(seconds);
       eggs.update(state.eggs, motion, alpha, time);
       sheens.update(state.eggs, motion, alpha, time);

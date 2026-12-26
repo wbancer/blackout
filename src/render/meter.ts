@@ -1,7 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
-import { AMBER, CREAM, createText } from './paint';
+import { ALARM, AMBER, CREAM, createText } from './paint';
 
-const DIALS = 6;
 const RADIUS = 27;
 const SPACING = 64;
 const DIAL_Y = 34;
@@ -9,14 +8,10 @@ const DIGIT_Y = 77;
 const INK = 0x2a1a08;
 const NEEDLE = 0xc8321e;
 
-const UNIT_W = 50;
-
-export const METER_W = DIALS * SPACING + UNIT_W;
-
-/** Electricity meter: one dial per digit of the score, 0 at the top and clockwise, with the digit below. */
-export function createMeter() {
+/** Meter with one dial per digit, 0 at the top and clockwise, with the digit below. */
+export function createMeter(count: number, unit: string) {
   const view = new Container();
-  const dials = Array.from({ length: DIALS }, (_, i) => {
+  const dials = Array.from({ length: count }, (_, i) => {
     const x = (i + 0.5) * SPACING;
     const face = new Graphics().circle(0, 0, RADIUS).fill(CREAM).stroke({ width: 3, color: AMBER });
     for (let n = 0; n < 10; n++) {
@@ -31,20 +26,22 @@ export function createMeter() {
     digit.anchor.set(0.5);
     digit.position.set(x, DIGIT_Y);
     view.addChild(face, needle, digit);
-    return { needle, digit };
+    return { face, needle, digit };
   });
-  const unit = createText({ fontSize: 16, fontWeight: 'bold', fill: AMBER });
-  unit.text = 'KWH';
-  unit.anchor.set(0, 0.5);
-  unit.position.set(DIALS * SPACING, DIGIT_Y);
-  view.addChild(unit);
+  const label = createText({ fontSize: 16, fontWeight: 'bold', fill: AMBER });
+  label.text = unit;
+  label.anchor.set(0, 0.5);
+  label.position.set(count * SPACING, DIGIT_Y);
+  view.addChild(label);
 
   return {
     view,
-    update(score: number) {
+    width: label.x + label.width,
+    update(value: number, alarm = false) {
       // Like a real meter, it starts over after the last digit.
-      const digits = String(score).padStart(DIALS, '0').slice(-DIALS);
-      dials.forEach(({ needle, digit }, i) => {
+      const digits = String(value).padStart(count, '0').slice(-count);
+      dials.forEach(({ face, needle, digit }, i) => {
+        face.tint = alarm ? ALARM : 0xffffff;
         digit.text = digits[i]!;
         needle.rotation = (Number(digits[i]) * Math.PI) / 5;
       });

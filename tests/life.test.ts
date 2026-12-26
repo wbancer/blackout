@@ -10,7 +10,7 @@ it('begins alive at the start, which is safe', () => {
   expect(start()).toMatchObject({ player: { x: 200, y: 100 }, safe: { x: 200, y: 100 }, respawnIn: 0, protectedFor: 0 });
 });
 
-it.each(['fall', 'water'] as const)('kills once, and under protection only by a %s', (cause) => {
+it.each(['fall', 'water', 'battery'] as const)('kills once, and under protection only by a %s', (cause) => {
   const life = start();
   life.protectedFor = 1;
   expect(kill(life, 'spider')).toEqual([]);

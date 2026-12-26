@@ -13,6 +13,9 @@ const SHELL_SHADE = 0x757b88;
 const GROUND = 0x24222b;
 const LADDER = 0x4fc06a;
 
+/** Underside of the roof. */
+export const ROOF_Y = corridorFloor(0) - CORRIDOR_H;
+
 const FLASH_SECONDS = 0.7;
 
 /** The socket the player could connect from where he stands. */
@@ -66,19 +69,35 @@ export function createHouseView({ def, layout }: HouseState) {
   };
 }
 
-function createShell({ height, rows, rooms, terrain }: HouseLayout): Graphics {
+/** The house and all that stands around it. */
+function createShell(layout: HouseLayout): Graphics {
+  const { height, rows, terrain } = layout;
   const g = new Graphics();
-  const roof = corridorFloor(0) - CORRIDOR_H;
+  const ground = corridorFloor(rows);
+  drawShell(g, layout);
+  g.rect(0, ground, WORLD_W, height - ground).fill(GROUND);
+  g.rect(0, ground, WORLD_W, 7).fill(SHELL_SHADE);
+  drawMains(g, layout);
+  for (const { x, top, bottom } of terrain.ladders) {
+    for (const side of [-18, 18]) g.moveTo(x + side, top - 6).lineTo(x + side, bottom);
+    for (let y = top + 12; y < bottom; y += 24) g.moveTo(x - 18, y).lineTo(x + 18, y);
+  }
+  g.stroke({ width: 6, color: LADDER });
+  return g;
+}
+
+/** Walls, roof and slabs. */
+export function drawShell(g: Graphics, { rows, rooms, terrain }: HouseLayout): void {
   const ground = corridorFloor(rows);
 
   // On the roof: chimney and aerial.
-  g.rect(560, roof - 90, 64, 80).fill(SHELL_SHADE).rect(550, roof - 98, 84, 12).fill(SHELL);
-  g.moveTo(1350, roof).lineTo(1350, roof - 104).moveTo(1312, roof - 92).lineTo(1388, roof - 92);
-  g.moveTo(1324, roof - 74).lineTo(1376, roof - 74).stroke({ width: 4, color: SHELL_SHADE });
+  g.rect(560, ROOF_Y - 90, 64, 80).fill(SHELL_SHADE).rect(550, ROOF_Y - 98, 84, 12).fill(SHELL);
+  g.moveTo(1350, ROOF_Y).lineTo(1350, ROOF_Y - 104).moveTo(1312, ROOF_Y - 92).lineTo(1388, ROOF_Y - 92);
+  g.moveTo(1324, ROOF_Y - 74).lineTo(1376, ROOF_Y - 74).stroke({ width: 4, color: SHELL_SHADE });
 
-  g.rect(HOUSE_LEFT, roof, HOUSE_RIGHT - HOUSE_LEFT, ground - roof).fill(WALL);
-  g.rect(HOUSE_LEFT, roof - SLAB_H, HOUSE_RIGHT - HOUSE_LEFT, SLAB_H).fill(SHELL);
-  g.rect(HOUSE_LEFT, roof - 5, HOUSE_RIGHT - HOUSE_LEFT, 5).fill(SHELL_SHADE);
+  g.rect(HOUSE_LEFT, ROOF_Y, HOUSE_RIGHT - HOUSE_LEFT, ground - ROOF_Y).fill(WALL);
+  g.rect(HOUSE_LEFT, ROOF_Y - SLAB_H, HOUSE_RIGHT - HOUSE_LEFT, SLAB_H).fill(SHELL);
+  g.rect(HOUSE_LEFT, ROOF_Y - 5, HOUSE_RIGHT - HOUSE_LEFT, 5).fill(SHELL_SHADE);
 
   for (const { x, y, w, h } of rooms) {
     g.rect(x, y, w, h).fill(SHELL);
@@ -88,23 +107,18 @@ function createShell({ height, rows, rooms, terrain }: HouseLayout): Graphics {
     g.rect(x1, y, x2 - x1, SLAB_H).fill(SHELL);
     g.rect(x1, y + SLAB_H - 5, x2 - x1, 5).fill(SHELL_SHADE);
   }
-  g.rect(0, ground, WORLD_W, height - ground).fill(GROUND);
-  g.rect(0, ground, WORLD_W, 7).fill(SHELL_SHADE);
+}
 
+/** The live mains on both sides. */
+export function drawMains(g: Graphics, { rows }: HouseLayout): void {
   for (const { width, alpha, color } of [
     { width: 26, alpha: 0.15, color: CABLE_LIVE },
     { width: 10, alpha: 1, color: 0xd646bb },
     { width: 3, alpha: 1, color: 0xffc4f3 },
   ]) {
-    for (const x of MAINS_X) g.moveTo(x, roof).lineTo(x, ground);
+    for (const x of MAINS_X) g.moveTo(x, ROOF_Y).lineTo(x, corridorFloor(rows));
     g.stroke({ width, alpha, color });
   }
-  for (const { x, top, bottom } of terrain.ladders) {
-    for (const side of [-18, 18]) g.moveTo(x + side, top - 6).lineTo(x + side, bottom);
-    for (let y = top + 12; y < bottom; y += 24) g.moveTo(x - 18, y).lineTo(x + 18, y);
-  }
-  g.stroke({ width: 6, color: LADDER });
-  return g;
 }
 
 /** Bright wash over a corridor that has just gone live, and over the rooms it feeds. */

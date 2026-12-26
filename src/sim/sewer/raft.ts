@@ -36,7 +36,8 @@ export function stepRaft({ player, layout: { terrain, crossing } }: SewerState, 
     raft.x = approach(from, end, RAFT_SPEED * DT);
     if (raft.x === end) Object.assign(raft, { facing: -raft.facing, timer: RAFT_WAIT });
   }
-  raft.carries = player.mode === 'ground' ? player.y === raft.y : raft.carries && player.mode === 'air';
+  // Someone whose battery has run out on it stays there.
+  raft.carries = ['ground', 'dead'].includes(player.mode) ? player.y === raft.y : raft.carries && player.mode === 'air';
   if (raft.carries) player.x = sweepX(terrain, playerBody(player), raft.x - from);
 }
 

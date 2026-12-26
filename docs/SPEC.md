@@ -59,7 +59,9 @@ Exact numbers: [SEWER.md](SEWER.md).
 ### HUD and scoring
 - Same idea as the original: six KWH meter dials for score, four battery dials, lives, key number, building number. [S] Small digits sit under the dials so they are readable. [D]
 - Battery drains slowly and refills with each new house. Below 20% the headlamp dims; at zero you lose a life and it refills. [D]
-- Points [D]: socket 10, corridor 250, electrocution 100, rat kicked into main 150, TV or egg 500, house 1000 plus remaining battery.
+- Points [D]: socket 10, corridor 250, electrocution 100, rat kicked into main 150, TV or egg 500, house 1000 plus a tenth of the remaining battery (0..9999).
+
+Exact numbers, the last houses and the ending: [GAME.md](GAME.md).
 
 ### Controls
 | Action | Keyboard | Gamepad |

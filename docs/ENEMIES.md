@@ -38,17 +38,17 @@ Speed 80 on the ceiling. Kills on touch. [S]
 - Dies on live wire only: the first live appliance branch, or a main. If it is on its thread when the corridor goes live, it climbs up first. [S]
 
 ## Spark
-Speed 260. Runs along mains and live corridor cables, choosing at random at junctions, and turns back only at an end. It starts at the top of the right main, far from the player. On the mains it stays between the cable heights of the attic and of the basement, so that ducking is safe on the ground too. [D] Kills on touch [S], within 22 of its centre: under a cable (95 high) it hits a standing player (80) but not a ducked one (48). At the mains, which every ladder jump crosses, the counter is timing: a crackle runs 1 s ahead of the spark, and it never waits at a junction. The crackle chooses the way and the spark follows it, so the warning is always true. [D] One spark at first.
+Speed 260. Runs along mains and live corridor cables, choosing at random at junctions, and turns back only at an end. It starts at the top of the right main, far from the player. On the mains it stays between the cable heights of the attic and of the basement, so that ducking is safe on the ground too. [D] Kills on touch [S], within 22 of its centre: under a cable (95 high) it hits a standing player (80) but not a ducked one (48). At the mains, which every ladder jump crosses, the counter is timing: a crackle runs 1 s ahead of the spark, and it never waits at a junction. The crackle chooses the way and the spark follows it, so the warning is always true. [D] One spark at first; the second one of house 12 starts at the top of the left main.
 
 ## Walking TV
 When the corridor below a TV goes live, the TV drops into it, walks left at 90, hops over a gap, and leaves over the edge. It is immune to live wire. Touching it: extra life and 500 points. [S] Its place in the room stays empty. Off the edge it walks on along the ground, out of the picture, and can still be caught there. [D]
 
 ## Lives, death, score
 - 6 lives. A death costs one, respawns the player at the last safe spot after 1 s, wiring kept, with 2 s of blinking protection. A player killed in mid-air falls to the floor first. [D] No lives left: game over, after that same pause; Space is then ignored for 0.7 s.
-- Socket 10 (only the first time each socket is connected, so chewing cannot be farmed), corridor 250, electrocution 100, rat kicked into a main 150, TV 500, house 1000. [D]
+- Socket 10 (only the first time each socket is connected, so chewing cannot be farmed), corridor 250, electrocution 100, rat kicked into a main 150, TV 500, house 1000 and more for the battery ([GAME.md](GAME.md)). [D]
 
 ## Houses for this step
-To try every enemy now, houses 1, 2, 4, 5 and 7 are playable in a row, without sewers in between: caterpillars; + rats; + bats; + spiders; + sparks. House 2 is the first with two room columns. `?house=4` in the address starts at that house. After house 7 the game is won.
+To try every enemy now, houses 1, 2, 4, 5 and 7 are playable in a row, without sewers in between: caterpillars; + rats; + bats; + spiders; + sparks. House 2 is the first with two room columns. `?house=4` in the address starts at that house. The houses after them are in [GAME.md](GAME.md).
 
 | House | Shape | Enemies |
 |---|---|---|

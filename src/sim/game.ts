@@ -1,7 +1,7 @@
 import type { HouseDef } from './house/def';
 import { createHouse, stepHouse, type HouseEvent, type HouseState } from './house/step';
 import { DT } from './constants';
-import { isRespawnDue } from './life';
+import { isRespawnDue, type Life } from './life';
 import { createRng, type Rng } from './rng';
 import { createSewer, stepSewer, type SewerEvent, type SewerState } from './sewer/step';
 import type { Input } from './types';
@@ -9,9 +9,12 @@ import type { Input } from './types';
 export const START_LIVES = 6;
 /** How long Space is ignored once the game is over, so that a late jump does not skip the result. */
 export const GAME_OVER_LOCK = 0.7;
+/** The same for the ending, which takes so long until its last words. */
+export const ENDING_SECONDS = 6;
 
-/** In the first sewer. Each later one has one more. */
-export const FIRST_CROCODILES = 2;
+/** In the first sewer. Each later one has one more, as far as there is room for them. */
+const FIRST_CROCODILES = 2;
+const CROCODILES_PER_NUMBER = 4;
 
 /** Points per event. For the exceptions see `pointsFor`. */
 const POINTS: Partial<Record<(HouseEvent | SewerEvent)['type'], number>> = {
@@ -20,10 +23,12 @@ const POINTS: Partial<Record<(HouseEvent | SewerEvent)['type'], number>> = {
   electrocuted: 100,
   tvCaught: 500,
   bulbCaught: 500,
-  houseComplete: 1000,
   sewerComplete: 500,
 };
 const KICKED_POINTS = 150;
+const HOUSE_POINTS = 1000;
+/** Charge left that is worth one point. */
+const CHARGE_PER_POINT = 10;
 
 /** Where the player is: in a house, or in the sewer between two of them. */
 export type Stage = HouseState | SewerState;
@@ -74,7 +79,14 @@ export function createGame(houses: readonly HouseDef[], seed: number, startIndex
 
 /** The house at `index`, or the sewer from there to the next one. */
 const createStage = (houses: readonly HouseDef[], index: number, kind: Stage['kind'], rng: Rng): Stage =>
-  kind === 'house' ? createHouse(houses[index]!) : createSewer(houses[index]!.number, houses[index + 1]!.number, rng, FIRST_CROCODILES + index, index > 0);
+  kind === 'house' ? createHouse(houses[index]!) : createSewerAfter(houses, index, rng);
+
+/** The sewer from the house at `index` to the next one. All but the first have a crossing. */
+export function createSewerAfter(houses: readonly HouseDef[], index: number, rng: Rng): SewerState {
+  const [from, to] = [houses[index]!.number, houses[index + 1]!.number];
+  const crocodiles = Math.min(FIRST_CROCODILES + index, CROCODILES_PER_NUMBER * (to - from));
+  return createSewer(from, to, rng, crocodiles, index > 0);
+}
 
 /** Advances the game by one DT, in place, and returns what happened. */
 export function stepGame(state: GameState, input: Input): GameEvent[] {
@@ -100,16 +112,21 @@ export function stepGame(state: GameState, input: Input): GameEvent[] {
     if (event.type === 'died') state.lives--;
     if (event.type === 'tvCaught' || event.type === 'bulbCaught') state.lives++;
     if (event.type === 'houseComplete') {
-      const last = state.houseIndex === state.houses.length - 1;
-      state.status = last ? 'won' : 'houseComplete';
-      if (last) events.push({ type: 'won' });
+      if (state.houseIndex === state.houses.length - 1) events.push(win(state));
+      else state.status = 'houseComplete';
     }
     if (event.type === 'sewerComplete') {
       state.houseIndex++;
-      events.push(enter(state, 'house', stage.protectedFor));
+      events.push(enter(state, 'house', { protectedFor: stage.protectedFor }));
     }
   }
   return events;
+}
+
+/** Begins the ending. */
+export function win(state: GameState): GameEvent {
+  Object.assign(state, { status: 'won', lockedFor: ENDING_SECONDS });
+  return { type: 'won' };
 }
 
 export function pointsFor(event: GameEvent): number {
@@ -119,6 +136,8 @@ export function pointsFor(event: GameEvent): number {
       return event.first ? POINTS.socketConnected! : 0;
     case 'electrocuted':
       return event.kicked ? KICKED_POINTS : POINTS.electrocuted!;
+    case 'houseComplete':
+      return HOUSE_POINTS + Math.floor(event.charge / CHARGE_PER_POINT);
     case 'houseStarted':
     case 'sewerStarted':
     case 'gameOver':
@@ -133,15 +152,17 @@ export function pointsFor(event: GameEvent): number {
 function goOn(state: GameState): GameEvent[] {
   if (state.status === 'houseComplete') {
     state.status = 'playing';
-    return [enter(state, 'sewer', state.stage.protectedFor)];
+    const { protectedFor, charge } = state.stage;
+    return [enter(state, 'sewer', { protectedFor, charge })];
   }
   Object.assign(state, { status: 'playing', score: 0, lives: START_LIVES, houseIndex: state.startIndex });
-  return [enter(state, state.startIn, 0)];
+  return [enter(state, state.startIn)];
 }
 
-function enter(state: GameState, kind: Stage['kind'], protectedFor: number): GameEvent {
+/** `kept`: what the player brings along. */
+function enter(state: GameState, kind: Stage['kind'], kept: Partial<Life> = {}): GameEvent {
   state.stage = createStage(state.houses, state.houseIndex, kind, state.rng);
-  state.stage.protectedFor = protectedFor;
+  Object.assign(state.stage, kept);
   // Whatever is held has been pressed for something else.
   state.stage.player.jumpHeld = state.jumpHeld;
   return { type: `${kind}Started` };

@@ -38,8 +38,14 @@ export interface VerminDef {
   x: number;
 }
 
-/** A bat comes from outside, and a spark begins at the top of the right main. */
-export type EnemyDef = VerminDef | { kind: 'bat' | 'spark' };
+/** Begins at the top of the right main, unless told otherwise. */
+export interface SparkDef {
+  kind: 'spark';
+  from?: 'left';
+}
+
+/** A bat comes from outside. */
+export type EnemyDef = VerminDef | SparkDef | { kind: 'bat' };
 
 export interface HouseShape {
   rows: number;

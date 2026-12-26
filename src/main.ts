@@ -4,7 +4,7 @@ import { createLoop } from './loop';
 import { createApp } from './render/app';
 import { createHud } from './render/hud';
 import { createScene } from './render/scene';
-import { createGame, stepGame } from './sim/game';
+import { createGame, stepGame, win } from './sim/game';
 
 const { app, world } = await createApp();
 const readInput = attachKeyboard(window);
@@ -17,22 +17,24 @@ window.addEventListener('keydown', (event) => {
   change.catch((error: unknown) => console.warn('Fullscreen unavailable', error));
 });
 
-// `?seed=5` fixes all chance.
-const seed = new URLSearchParams(location.search).get('seed');
+// `?seed=5` fixes all chance, and `?ending` shows the ending at once.
+const address = new URLSearchParams(location.search);
+const seed = address.get('seed');
 const state = createGame(HOUSES, seed === null ? Date.now() : Number(seed), ...startFrom(location.search));
+if (address.has('ending')) win(state);
 // Lets the browser tests read and set the state, and stop the time.
 if (import.meta.env.DEV) Object.assign(window, { __game: { state, ticker: app.ticker } });
 
-let scene = createScene(state.stage, app.renderer);
+let scene = createScene(state, app.renderer);
 const hud = createHud();
 world.addChild(scene.view, hud.view);
 
 const advance = createLoop(() => {
   scene.remember();
   for (const event of stepGame(state, readInput())) {
-    if (event.type === 'houseStarted' || event.type === 'sewerStarted') {
+    if (event.type === 'houseStarted' || event.type === 'sewerStarted' || event.type === 'won') {
       scene.destroy();
-      scene = createScene(state.stage, app.renderer);
+      scene = createScene(state, app.renderer);
       world.addChildAt(scene.view, world.getChildIndex(hud.view));
     } else scene.react(event);
   }

@@ -31,7 +31,7 @@ const BOUNCE_SPEED = 220;
 /** Two storeys plus a jump at the start; the margin covers the jump. */
 const MAX_SAFE_FALL = 2 * STOREY + JUMP_APEX + 30;
 
-export type DeathCause = 'fall' | 'rats' | 'spider' | 'spark' | 'croc' | 'creature' | 'water';
+export type DeathCause = 'fall' | 'rats' | 'spider' | 'spark' | 'croc' | 'creature' | 'water' | 'battery';
 
 export interface Player {
   /** Centre of the feet. */
