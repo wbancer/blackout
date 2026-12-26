@@ -121,10 +121,13 @@ it('returns a dead player to the last safe spot, protected, with all he has foun
 });
 
 it.each([[1, 2], [2, 4], [4, 5], [5, 7]])('someone who knows the way gets from house %i to house %i unharmed', (from, to) => {
-  for (let seed = 1; seed <= 10; seed++) {
-    const { events } = crossSewer(createSewer(from, to, createRng(seed), 0), 120);
+  for (let seed = 1; seed <= 50; seed++) {
+    const { events, rafting } = crossSewer(createSewer(from, to, createRng(seed), 0, from > 1), 120);
     expect(types(events).filter((t) => t !== 'wallFound')).toEqual(['sewerComplete']);
     expect(events.length).toBeGreaterThan(5);
+    // At worst the raft has just gone: a whole round until it is on the other side, and the climbing.
+    expect(rafting > 6).toBe(from > 1);
+    expect(rafting).toBeLessThan(22.5);
   }
 });
 

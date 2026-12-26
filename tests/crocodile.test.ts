@@ -374,7 +374,7 @@ it('two of them, from both sides, can be escaped by a jump over either', () => {
 });
 
 describe.each([[1, 2, 2], [2, 4, 3], [4, 5, 4], [5, 7, 5], [10, 12, 8]])('the crocodiles from house %i to house %i', (from, to, count) => {
-  const all = Array.from({ length: 200 }, (_, seed) => ({ seed, ...createSewer(from, to, createRng(seed), count) }));
+  const all = Array.from({ length: 200 }, (_, seed) => ({ seed, ...createSewer(from, to, createRng(seed), count, from > 1) }));
   const failing = (isWrong: (one: (typeof all)[number]) => boolean) => all.filter(isWrong).map((one) => one.seed);
 
   it('are as many as wanted, in the sewer and at least 700 from the start', () => {

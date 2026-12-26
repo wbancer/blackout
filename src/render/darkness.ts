@@ -13,6 +13,7 @@ const RESOLUTION = 0.25;
 const LAYERS = [1, 0.92, 0.84, 0.76, 0.66, 0.54, 0.4];
 const BLUR = 6;
 const PLAYER_GLOW = 150;
+const LANTERN_GLOW = 210;
 
 /** Light that gets weaker with the distance from the lamp, at the origin. */
 const fadingLight = (alphas: [number, number, number]) =>
@@ -66,14 +67,18 @@ export function createDarkness(renderer: Renderer, { width, houses, goal }: Sewe
   const glow = new Graphics();
   for (const radius of [PLAYER_GLOW, PLAYER_GLOW / 2]) drawGlow(glow, 0, 0, radius, LAMP);
   glow.blendMode = 'add';
-  map.addChild(dim, hatch, lamp, glow);
+  const lanternGlow = new Graphics();
+  drawGlow(lanternGlow, 0, 0, LANTERN_GLOW, LAMP);
+  lanternGlow.blendMode = 'add';
+  map.addChild(dim, hatch, lamp, glow, lanternGlow);
 
   return {
     /** Lies fixed on the screen, over the level. */
     dark,
     /** In level coordinates, over the darkness. */
     beam,
-    update(cameraX: number, cameraY: number, light: Light | null) {
+    /** `lantern`: the one on the raft. */
+    update(cameraX: number, cameraY: number, light: Light | null, lantern: { x: number; y: number } | null) {
       lamp.clear();
       beam.clear();
       glow.visible = light !== null;
@@ -84,6 +89,8 @@ export function createDarkness(renderer: Renderer, { width, houses, goal }: Sewe
         drawCone(beam, light, inAir);
         glow.position.set(light.x - light.facing * 12, light.y + 26);
       }
+      lanternGlow.visible = lantern !== null;
+      if (lantern) lanternGlow.position.copyFrom(lantern);
       map.position.set(-cameraX, -cameraY);
       renderer.render({ container: map, target: texture, clear: true, clearColor: 0xffffff });
     },

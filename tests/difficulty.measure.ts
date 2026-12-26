@@ -35,11 +35,12 @@ it.each(HOUSES)('house $number', (house) => {
 it.each(HOUSES.slice(1).map((next, i) => [HOUSES[i]!.number, next.number, FIRST_CROCODILES + i]))('sewer %i -> %i', (from, to, crocodiles) => {
   const crossings = Array.from({ length: 10 * RUNS }, (_, i) => {
     const rng = createRng((i + 1) * 7919);
-    return crossSewer(createSewer(from!, to!, rng, crocodiles!), MAX_SECONDS, rng);
+    return crossSewer(createSewer(from!, to!, rng, crocodiles!, from! > 1), MAX_SECONDS, rng);
   });
   const finished = crossings.filter(({ events }) => events.at(-1)?.type === 'sewerComplete');
   const seconds = finished.map((c) => c.seconds).sort((a, b) => a - b);
   const at = (share: number) => seconds[Math.floor(share * (seconds.length - 1))]!.toFixed(0);
+  const rafting = crossings.map((c) => c.rafting).sort((a, b) => a - b);
   const deaths: Record<string, number> = {};
   for (const event of crossings.flatMap((c) => c.events)) if (event.type === 'died') deaths[event.cause] = (deaths[event.cause] ?? 0) + 1;
   const perRun = Object.values(deaths).reduce((a, b) => a + b, 0) / crossings.length;
@@ -50,5 +51,6 @@ it.each(HOUSES.slice(1).map((next, i) => [HOUSES[i]!.number, next.number, FIRST_
     `sewer ${from} -> ${to}, ${crocodiles} crocodiles: finished ${finished.length}/${crossings.length}, median ${at(0.5)} s, from ${at(0)} to ${at(1)} s, ${perRun} deaths per run`,
     deaths,
     `per run: ${eggs}`,
+    `at the raft: median ${rafting[rafting.length >> 1]!.toFixed(0)} s, from ${rafting[0]!.toFixed(0)} to ${rafting.at(-1)!.toFixed(0)} s`,
   );
 });

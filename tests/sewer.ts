@@ -3,6 +3,7 @@ import type { GameState } from '../src/sim/game';
 import { createPlayer } from '../src/sim/player';
 import { createRng } from '../src/sim/rng';
 import { buildSewer, COLUMN_W, STREET, tierFloor, type SewerLayout } from '../src/sim/sewer/layout';
+import { createRaft } from '../src/sim/sewer/raft';
 import { createSewer, stepSewer, type SewerEvent, type SewerState } from '../src/sim/sewer/step';
 import { noInput, type Input } from '../src/sim/types';
 
@@ -20,14 +21,31 @@ export const smallSewer = (): SewerLayout =>
       { column: 2, top: 0, bottom: 1 },
       { column: 4, top: 0, bottom: 2 },
     ],
+    crossing: null,
+  });
+
+/**
+ * A sewer of 12 columns with a barrier before column 6. Ladders: from the raft at columns 4 and 7 to the lowest dry tier,
+ * and from there to the top at columns 2 and 9.
+ */
+export const dividedSewer = (): SewerLayout =>
+  buildSewer({
+    columns: 12,
+    houses: [{ number: 1, column: 1 }, { number: 2, column: 10 }],
+    walls: [[6], [6], [6], [6]],
+    shafts: [
+      ...[1, 10].map((column) => ({ column, top: STREET, bottom: 0 })),
+      ...[2, 9].map((column) => ({ column, top: 0, bottom: 3 })),
+      ...[4, 7].map((column) => ({ column, top: 3, bottom: 4 })),
+    ],
+    crossing: [4, 7],
   });
 
 export const columnX = (column: number) => (column + 0.5) * COLUMN_W;
 
-/** The small sewer, empty, with the player standing on a tier in the middle of a column. */
-export function standAt(column: number, tier: number, facing: 1 | -1 = 1): SewerState {
-  const layout = smallSewer();
-  const state: SewerState = { ...createSewer(1, 2, createRng(1), 0), layout, found: layout.walls.map(() => false) };
+/** The small sewer or another one, empty, with the player standing on a tier in the middle of a column. */
+export function standAt(column: number, tier: number, facing: 1 | -1 = 1, layout = smallSewer()): SewerState {
+  const state: SewerState = { ...createSewer(1, 2, createRng(1), 0), layout, found: layout.walls.map(() => false), raft: createRaft(layout) };
   state.player = { ...createPlayer(columnX(column), tierFloor(tier)), mode: 'ground', facing };
   return state;
 }

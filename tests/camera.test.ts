@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCamera, createSideCamera } from '../src/render/camera';
 import { WORLD_H, WORLD_W } from '../src/sim/constants';
+import { HATCH_Y, SEWER_H, tierFloor, WATER_Y } from '../src/sim/sewer/layout';
 
 describe('camera', () => {
   it('stays inside the level', () => {
@@ -17,6 +18,13 @@ describe('camera', () => {
   it('can look over the top of the level, to keep it clear of the status bar', () => {
     expect(createCamera(1200, 0, -96).y).toBe(-96);
     expect(createCamera(1200, 1200, -96).y).toBe(120);
+  });
+
+  it('shows the water below someone on the lowest dry tier of a sewer, wherever he has come from', () => {
+    expect(createCamera(SEWER_H, tierFloor(3), -96).y + WORLD_H).toBe(SEWER_H);
+    const camera = createCamera(SEWER_H, HATCH_Y, -96);
+    for (let y = HATCH_Y; y <= tierFloor(3); y += 4) camera.follow(y, 1 / 60);
+    expect(camera.y + WORLD_H).toBeGreaterThan(WATER_Y + 40);
   });
 
   it('follows smoothly, ignores jumps, and snaps on demand', () => {

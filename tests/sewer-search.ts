@@ -1,5 +1,6 @@
 import { PLAYER_H, PLAYER_HALF_W } from '../src/sim/player';
 import { COLUMN_W, HATCH_Y, type SewerLayout } from '../src/sim/sewer/layout';
+import { DECK_Y } from '../src/sim/sewer/raft';
 import { floorsAt, sweepX } from '../src/sim/terrain';
 
 /** A place to stand: the middle of a column, on one of the floors. */
@@ -10,11 +11,12 @@ export interface Cell {
   next: Cell[];
 }
 
-/** All places and ways of a sewer, found out from its terrain alone. */
-export function explore({ terrain, width }: SewerLayout): Cell[] {
-  const floors = [...new Set(terrain.platforms.map((p) => p.y))];
-  const rows = floors.map((y) =>
-    Array.from({ length: width / COLUMN_W }, (_, c): Cell => ({ x: (c + 0.5) * COLUMN_W, y, next: [] })),
+/** All places and ways of a sewer, found out from its terrain alone. The raft counts as a floor along all of its path. */
+export function explore({ terrain: still, width, crossing }: SewerLayout, raft = true): Cell[] {
+  const path = crossing && raft ? [{ x1: crossing[0], x2: crossing[1], y: DECK_Y }] : [];
+  const terrain = { ...still, platforms: [...still.platforms, ...path] };
+  const rows = terrain.platforms.map(({ x1, x2, y }) =>
+    Array.from({ length: width / COLUMN_W }, (_, c): Cell => ({ x: (c + 0.5) * COLUMN_W, y, next: [] })).filter(({ x }) => x >= x1 && x <= x2),
   );
   const link = (a: Cell, b: Cell) => {
     a.next.push(b);

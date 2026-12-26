@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRng } from '../src/sim/rng';
 import { generateSewer } from '../src/sim/sewer/generate';
 import { buildSewer, COLUMN_W, COLUMNS_PER_NUMBER, HATCH_Y, TIERS, tierFloor, type SewerLayout } from '../src/sim/sewer/layout';
+import { DECK_Y } from '../src/sim/sewer/raft';
 import { distances, explore, footOf, type Cell } from './sewer-search';
 
 const SEEDS = 1000;
@@ -12,8 +13,9 @@ const MAX_WINDING = 1.8;
 /** Columns between two walls of a tier. */
 const RUN = { min: 2, max: 4 };
 
+/** Every sewer but the first has a crossing. */
 const SEWERS = [[1, 2], [2, 4], [4, 5], [5, 7]] as const;
-const sewer = (from: number, to: number, seed: number) => buildSewer(generateSewer(from, to, createRng(seed)));
+const sewer = (from: number, to: number, seed: number) => buildSewer(generateSewer(from, to, createRng(seed), from > 1));
 
 /** Lengths of the runs, in columns: how many cells follow each other without a wall. */
 function runs(cells: Cell[]): number[] {
@@ -114,6 +116,46 @@ describe.each(SEWERS)('1,000 sewers from house %i to house %i', (from, to) => {
     const looks = all.map(({ layout: { terrain } }) => JSON.stringify(terrain));
     expect(new Set(looks).size).toBe(SEEDS);
   });
+});
+
+describe.each(SEWERS.slice(1))('the crossing in 1,000 sewers from house %i to house %i', (from, to) => {
+  const all = Array.from({ length: SEEDS }, (_, seed) => ({ seed, layout: sewer(from, to, 1000 * from + seed) }));
+  const failing = (isWrong: (layout: SewerLayout) => boolean) => all.filter(({ layout }) => isWrong(layout)).map((one) => one.seed);
+  /** Where all four tiers are blocked, on the way from house to house. */
+  const barriers = ({ walls, start, goal }: SewerLayout) =>
+    [...new Set(walls.map((w) => w.x + w.w / 2))].filter((x) => x > start.x && x < goal.x && [0, 1, 2, 3].every((t) => walls.some((w) => w.x + w.w / 2 === x && w.y + w.h === tierFloor(t))));
+  const reaches = (layout: SewerLayout, raft: boolean) => {
+    const cells = explore(layout, raft);
+    return distances([footOf(cells, layout, from)]).has(footOf(cells, layout, to));
+  };
+
+  it('is the only way to the other side', () => {
+    expect(failing((layout) => !reaches(layout, true))).toEqual([]);
+    expect(failing((layout) => reaches(layout, false))).toEqual([]);
+  });
+
+  it('is at the one place where all four dry tiers are blocked, far from every house', () => {
+    expect(failing((layout) => barriers(layout).length !== 1)).toEqual([]);
+    expect(failing((layout) => layout.houses.some((h) => Math.abs(h.x - barriers(layout)[0]!) < 5 * COLUMN_W))).toEqual([]);
+    expect(new Set(all.map(({ layout }) => barriers(layout)[0])).size).toBeGreaterThan(5);
+  });
+
+  it('has a ladder on each side, 720 apart, from the lowest dry tier to the height of the deck', () => {
+    expect(
+      failing((layout) => {
+        const [barrier] = barriers(layout);
+        const ladders = layout.terrain.ladders.filter((l) => l.bottom > tierFloor(3));
+        const xs = ladders.map((l) => l.x).sort((a, b) => a - b);
+        return xs.join() !== layout.crossing!.join() || xs.join() !== `${barrier! - 360},${barrier! + 360}` || ladders.some((l) => l.top !== tierFloor(3) || l.bottom !== DECK_Y);
+      }),
+    ).toEqual([]);
+  });
+});
+
+it('has no crossing in the first sewer', () => {
+  const { crossing, terrain } = sewer(1, 2, 1);
+  expect(crossing).toBeNull();
+  expect(terrain.ladders.every((l) => l.bottom <= tierFloor(3))).toBe(true);
 });
 
 it('gives the same sewer for the same seed', () => {

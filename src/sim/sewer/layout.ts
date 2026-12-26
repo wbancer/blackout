@@ -35,6 +35,8 @@ export interface SewerLayout {
   houses: StreetHouse[];
   start: { x: number; y: number };
   goal: StreetHouse;
+  /** The two ladders that end above the water, from left to right. The raft goes back and forth between them. */
+  crossing: [number, number] | null;
 }
 
 /** Floor of a tier. The one after the last is where the flooded tier would have its own. */
@@ -45,7 +47,7 @@ export const tierAt = (y: number): number => Math.ceil((y - STREET_Y) / TIER_H) 
 
 const columnX = (column: number) => (column + 0.5) * COLUMN_W;
 
-export function buildSewer({ columns, houses, walls, shafts }: SewerPlan): SewerLayout {
+export function buildSewer({ columns, houses, walls, shafts, crossing }: SewerPlan): SewerLayout {
   const width = columns * COLUMN_W;
   const street = houses.map(({ number, column }) => ({ number, x: columnX(column) }));
   const blocks = walls.flatMap((tier, t) =>
@@ -57,6 +59,7 @@ export function buildSewer({ columns, houses, walls, shafts }: SewerPlan): Sewer
     houses: street,
     start: { x: street[0]!.x, y: tierFloor(0) },
     goal: street.at(-1)!,
+    crossing: crossing && [columnX(crossing[0]), columnX(crossing[1])],
     terrain: {
       solids: [
         ...blocks,

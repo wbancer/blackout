@@ -74,7 +74,7 @@ export function createGame(houses: readonly HouseDef[], seed: number, startIndex
 
 /** The house at `index`, or the sewer from there to the next one. */
 const createStage = (houses: readonly HouseDef[], index: number, kind: Stage['kind'], rng: Rng): Stage =>
-  kind === 'house' ? createHouse(houses[index]!) : createSewer(houses[index]!.number, houses[index + 1]!.number, rng, FIRST_CROCODILES + index);
+  kind === 'house' ? createHouse(houses[index]!) : createSewer(houses[index]!.number, houses[index + 1]!.number, rng, FIRST_CROCODILES + index, index > 0);
 
 /** Advances the game by one DT, in place, and returns what happened. */
 export function stepGame(state: GameState, input: Input): GameEvent[] {

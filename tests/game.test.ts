@@ -275,6 +275,11 @@ describe('the sewer between two houses', () => {
     expect(state.stage.protectedFor).toBeCloseTo(protectedFor, 1);
   });
 
+  it('has a crossing by raft from the second one on', () => {
+    const rafts = HOUSES.slice(1).map((_, i) => sewerOf(createGame(HOUSES, 3, i, 'sewer')).raft !== null);
+    expect(rafts).toEqual(HOUSES.slice(1).map((_, i) => i > 0));
+  });
+
   it('has two crocodiles at first, and one more every time', () => {
     const counts = HOUSES.slice(1).map((_, i) => sewerOf(createGame(HOUSES, 3, i, 'sewer')).crocodiles.length);
     expect(counts).toEqual([2, 3, 4, 5]);

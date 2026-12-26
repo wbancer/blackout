@@ -69,6 +69,36 @@ export function drawLeftovers(g: Graphics, { x, y, facing }: Readonly<Player>, s
   g.restore();
 }
 
+/** Seconds until his head is under water, and the cap comes up again. */
+const HEAD_UNDER = 0.38;
+
+/** What the water leaves of him so many seconds later: his cap, among rings and bubbles. `surface` is its height there. */
+export function drawDrowned(g: Graphics, { x, facing }: Readonly<Player>, surface: number, seconds: number): void {
+  g.clear();
+  g.position.set(x, surface);
+  g.scale.x = facing;
+  for (const delay of [0, 0.18, 0.5]) {
+    const t = (seconds - delay) / 0.7;
+    if (t > 0 && t < 1) g.ellipse(0, 6, 18 + 95 * t, 4 + 13 * t).stroke({ width: 4 * (1 - t) + 1, color: 0xd6ecff, alpha: 0.9 * (1 - t) });
+  }
+  for (let i = 0; i < 9; i++) {
+    const t = (seconds * 1.5 + i * 0.37) % 1;
+    const r = 2.5 + (i % 3) * 1.6;
+    g.circle(((i * 17) % 52) - 26 + 4 * Math.sin(seconds * 9 + i), 52 * (1 - t) + 4, r).fill({ color: 0xbfe2ff, alpha: 0.35 }).stroke({ width: 1.5, color: 0xe8f6ff, alpha: 0.9 });
+  }
+  const up = seconds - HEAD_UNDER;
+  if (up < 0) return;
+  // It shoots up and then rocks on the waves.
+  g.save();
+  g.translateTransform(0, -4 + 14 * Math.exp(-9 * up) - 9 * Math.exp(-5 * up) * Math.sin(up * 14) + 1.5 * Math.sin(seconds * 6));
+  g.rotateTransform(-0.12 + 0.16 * Math.sin(seconds * 5));
+  drawCap(g, -8);
+  drawLamp(g, -8);
+  g.restore();
+  // Its brim is in the water.
+  g.moveTo(-24, 5).quadraticCurveTo(0, 0, 28, 5).stroke({ width: 4, color: 0x9fd0ff, cap: 'round' });
+}
+
 /** Redraws the electrician in his current pose; the origin of `g` is the centre of the feet. */
 export function drawPlayer(g: Graphics, player: Readonly<Player>, wiring: boolean, lamp = false): void {
   const { x, y, facing, mode, ducking, phase } = player;

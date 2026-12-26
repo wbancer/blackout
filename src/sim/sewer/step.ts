@@ -9,7 +9,8 @@ import { placeCrocodiles, stepCrocodile, type Crocodile } from './crocodile';
 import { stepEggs, type Egg } from './egg';
 import { generateSewer } from './generate';
 import { lampLight } from './lamp';
-import { buildSewer, HATCH_Y, type SewerLayout, type StreetHouse } from './layout';
+import { buildSewer, HATCH_Y, WATER_Y, type SewerLayout, type StreetHouse } from './layout';
+import { createRaft, stepRaft, withRaft, type Raft } from './raft';
 
 export interface SewerState extends Life {
   kind: 'sewer';
@@ -23,6 +24,8 @@ export interface SewerState extends Life {
   /** What the eggs have turned into. */
   bulbs: Bulb[];
   creatures: Creature[];
+  /** Null in a sewer without a crossing. */
+  raft: Raft | null;
 }
 
 export type SewerEvent =
@@ -40,9 +43,9 @@ export type SewerEvent =
   | { type: 'creatureGone'; x: number; y: number; facing: 1 | -1 }
   | { type: 'sewerComplete' };
 
-/** A new sewer from one building number to another, with so many crocodiles. */
-export function createSewer(from: number, to: number, rng: Rng, crocodiles: number): SewerState {
-  const layout = buildSewer(generateSewer(from, to, rng));
+/** A new sewer from one building number to another, with so many crocodiles, and with a crossing by raft or without. */
+export function createSewer(from: number, to: number, rng: Rng, crocodiles: number, withCrossing = false): SewerState {
+  const layout = buildSewer(generateSewer(from, to, rng, withCrossing));
   return {
     kind: 'sewer',
     ...createLife(layout.start),
@@ -53,6 +56,7 @@ export function createSewer(from: number, to: number, rng: Rng, crocodiles: numb
     eggs: [],
     bulbs: [],
     creatures: [],
+    raft: createRaft(layout),
   };
 }
 
@@ -69,6 +73,7 @@ export const houseAtHatch = ({ player, layout }: Place): StreetHouse | undefined
 /** Advances the sewer by one DT, in place, and returns what happened. */
 export function stepSewer(state: SewerState, input: Input, rng: Rng): SewerEvent[] {
   if (state.status === 'complete') return [];
+  if (state.raft) stepRaft(state, state.raft);
   const events = state.player.mode === 'dead' ? comeBack(state) : stepElectrician(state, input);
   if (events.some((e) => e.type === 'sewerComplete')) return events;
   // These do not stop while the player is dead.
@@ -88,8 +93,10 @@ function stepElectrician(state: SewerState, input: Input): SewerEvent[] {
   const { player, layout } = state;
   state.protectedFor = Math.max(0, state.protectedFor - DT);
   const from = houseAtHatch(state);
-  stepPlayer(player, input, layout.terrain);
+  stepPlayer(player, input, withRaft(layout.terrain, state.raft));
   if (player.mode === 'dead') return kill(state, 'fall');
+  if (player.y > WATER_Y) return kill(state, 'water');
+  // The raft is not part of the layout, so nowhere on it counts as safe.
   rememberSafe(state);
 
   const house = houseAtHatch(state);

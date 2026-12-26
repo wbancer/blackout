@@ -10,13 +10,13 @@ it('begins alive at the start, which is safe', () => {
   expect(start()).toMatchObject({ player: { x: 200, y: 100 }, safe: { x: 200, y: 100 }, respawnIn: 0, protectedFor: 0 });
 });
 
-it('kills once, and only by a fall under protection', () => {
+it.each(['fall', 'water'] as const)('kills once, and under protection only by a %s', (cause) => {
   const life = start();
   life.protectedFor = 1;
   expect(kill(life, 'spider')).toEqual([]);
-  expect(kill(life, 'fall')).toEqual([{ type: 'died', cause: 'fall' }]);
-  expect(life).toMatchObject({ player: { mode: 'dead', deathCause: 'fall' }, respawnIn: RESPAWN_SECONDS, protectedFor: 0 });
-  expect(kill(life, 'fall')).toEqual([]);
+  expect(kill(life, cause)).toEqual([{ type: 'died', cause }]);
+  expect(life).toMatchObject({ player: { mode: 'dead', deathCause: cause }, respawnIn: RESPAWN_SECONDS, protectedFor: 0 });
+  expect(kill(life, cause)).toEqual([]);
 });
 
 it('brings him back to the last safe spot after a pause, protected for a while', () => {

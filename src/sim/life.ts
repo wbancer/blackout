@@ -8,6 +8,10 @@ export const RESPAWN_SECONDS = 1;
 export const PROTECTION_SECONDS = 2;
 /** Floor needed on both sides of a spot to respawn there. */
 const SAFE_MARGIN = 40;
+/** How fast a drowned body goes down. */
+const SINK_SPEED = 240;
+/** These kill whether he is protected or not. */
+const INEVITABLE: readonly DeathCause[] = ['fall', 'water'];
 
 /** What every level knows about the player: himself, his death and his return. */
 export interface Life {
@@ -16,7 +20,7 @@ export interface Life {
   safe: { x: number; y: number };
   /** Seconds until a dead player returns. */
   respawnIn: number;
-  /** Seconds left of the protection after a respawn. Falls kill nevertheless. */
+  /** Seconds left of the protection after a respawn. Falls and water kill nevertheless. */
   protectedFor: number;
 }
 
@@ -34,9 +38,9 @@ export const createLife = (start: { x: number; y: number }): Life => ({
   protectedFor: 0,
 });
 
-/** Kills the player, once. The protection after a respawn saves him from everything but falls. */
+/** Kills the player, once. The protection after a respawn saves him from everything but falls and water. */
 export function kill(life: Life, cause: DeathCause): LifeEvent[] {
-  if (life.respawnIn > 0 || (cause !== 'fall' && life.protectedFor > 0)) return [];
+  if (life.respawnIn > 0 || (life.protectedFor > 0 && !INEVITABLE.includes(cause))) return [];
   Object.assign(life.player, { mode: 'dead', deathCause: cause, vx: 0, vy: 0 });
   life.protectedFor = 0;
   life.respawnIn = RESPAWN_SECONDS;
@@ -57,8 +61,9 @@ export const isRespawnDue = ({ player, respawnIn }: Life): boolean => player.mod
 export function stepRespawn(life: Placed): boolean {
   const due = isRespawnDue(life);
   life.respawnIn = Math.max(0, life.respawnIn - DT);
+  if (life.player.deathCause === 'water') life.player.y += SINK_SPEED * DT;
   // Only so that he does not lie in mid-air.
-  stepPlayer(life.player, noInput, life.layout.terrain);
+  else stepPlayer(life.player, noInput, life.layout.terrain);
   if (!due) return false;
   life.player = createPlayer(life.safe.x, life.safe.y);
   life.protectedFor = PROTECTION_SECONDS;

@@ -14,7 +14,8 @@ import { chance, createRng, int, range, type Rng } from '../src/sim/rng';
 import { CROC_LENGTH, JAWS_W } from '../src/sim/sewer/crocodile';
 import { creatureBody } from '../src/sim/sewer/creature';
 import { EGGS_AT_ONCE } from '../src/sim/sewer/egg';
-import { COLUMN_W, HATCH_Y, tierFloor } from '../src/sim/sewer/layout';
+import { COLUMN_W, HATCH_Y, tierFloor, WATER_Y } from '../src/sim/sewer/layout';
+import { DECK_Y, RAFT_W } from '../src/sim/sewer/raft';
 import { createSewer, stepSewer, type SewerEvent, type SewerState } from '../src/sim/sewer/step';
 import { isBlocked } from '../src/sim/terrain';
 import { noInput, type Input } from '../src/sim/types';
@@ -168,14 +169,21 @@ describe.each(HOUSES)('house $number with its enemies', { timeout: 60_000 }, (ho
 
 /** What is wrong with the sewer, if anything. */
 function sewerProblems(state: SewerState): string[] {
-  const { player, crocodiles, eggs, bulbs, creatures, layout, safe, respawnIn, protectedFor } = state;
-  const { terrain, width } = layout;
+  const { player, crocodiles, eggs, bulbs, creatures, raft, layout, safe, respawnIn, protectedFor } = state;
+  const { terrain, width, crossing } = layout;
   const found: string[] = [];
   const check = (ok: boolean, what: string, thing: object) => ok || found.push(`${what}: ${JSON.stringify(thing)}`);
   const isFloor = (y: number) => [0, 1, 2, 3].some((tier) => tierFloor(tier) === y);
 
-  for (const thing of [player, ...crocodiles, ...eggs, ...bulbs, ...creatures, safe, { respawnIn, protectedFor }]) check(isFinite(thing), 'not a number', thing);
-  check(isBetween(player.x, 20, width - 20) && isBetween(player.y, HATCH_Y, tierFloor(3)), 'player out of bounds', player);
+  for (const thing of [player, ...crocodiles, ...eggs, ...bulbs, ...creatures, raft ?? {}, safe, { respawnIn, protectedFor }]) check(isFinite(thing), 'not a number', thing);
+  check(isBetween(player.x, 20, width - 20) && isBetween(player.y, HATCH_Y, raft ? WATER_Y + 250 : tierFloor(3)), 'player out of bounds', player);
+  check(isFloor(safe.y), 'safe where he cannot be', safe);
+  if (raft && player.y > tierFloor(3)) {
+    check(isBetween(player.x, crossing![0] - 400, crossing![1] + 400), 'under the floor', player);
+    if (player.mode === 'ground') check(player.y === DECK_Y && Math.abs(player.x - raft.x) < RAFT_W / 2 + 20, 'standing on nothing', player);
+    else check(player.mode === 'dead' || player.y <= WATER_Y, 'alive in the water', player);
+  }
+  if (raft) check(isBetween(raft.x, ...crossing!), 'raft out of bounds', raft);
   check(player.mode === 'ladder' || !isBlocked(terrain, playerBody(player)), 'player in a solid', player);
   for (const croc of crocodiles) {
     const nose = croc.x + (croc.facing * JAWS_W) / 2;
@@ -202,17 +210,19 @@ describe.each([[1, 2, 2], [2, 4, 3], [4, 5, 4], [5, 7, 5]])('the sewer from hous
     const monkey = createMonkey(createRng(seed));
     const events: Event[] = [];
     const inputs: Input[] = [];
-    let state = createSewer(from, to, rng, crocodiles);
+    let state = createSewer(from, to, rng, crocodiles, from > 1);
     let nearest = Infinity;
     let inPlace = 0;
     for (let i = 0; i < MINUTES * 60 * SIM_HZ; i++) {
       if (state.status === 'complete') {
-        state = createSewer(from, to, rng, crocodiles);
+        state = createSewer(from, to, rng, crocodiles, from > 1);
         nearest = Infinity;
       }
       const { player, layout } = state;
       if (who === 'monkey' && i % (10 * SIM_HZ) === 0 && player.mode !== 'dead') {
         Object.assign(player, createPlayer((int(rng, 3, layout.width / COLUMN_W - 3) + 0.5) * COLUMN_W, tierFloor(int(rng, 0, 3))));
+        // Every other time onto the raft, which he would hardly ever find.
+        if (state.raft && i % (20 * SIM_HZ) === 0) Object.assign(player, { x: state.raft.x, y: DECK_Y });
       }
       const input = who === 'bot' ? sewerBotInput(state) : monkey();
       inputs.push(input);
@@ -235,19 +245,21 @@ describe.each([[1, 2, 2], [2, 4, 3], [4, 5, 4], [5, 7, 5]])('the sewer from hous
   it('stays in order with a bot, which dies but gets on', () => {
     const events = SEEDS.flatMap((seed) => play(seed, 'bot').events);
     for (const what of ['sewerComplete', 'croc', 'eggLaid', 'creature']) expect(has(events, what), what).toBe(true);
+    expect(has(events, 'water')).toBe(false);
   });
 
   it('stays in order with random keys', () => {
     const events = SEEDS.flatMap((seed) => play(seed, 'monkey').events);
     for (const what of ['croc', 'bounced', 'eggLaid', 'bulb', 'creature', 'creatureGone', 'bulbCaught']) expect(has(events, what), what).toBe(true);
+    expect(has(events, 'water')).toBe(from > 1);
   });
 
   it('replays to the same state', () => {
     const { state, events, inputs } = play(5, 'bot');
     const rng = createRng(5);
-    let replayed = createSewer(from, to, rng, crocodiles);
+    let replayed = createSewer(from, to, rng, crocodiles, from > 1);
     const again = inputs.flatMap((input) => {
-      if (replayed.status === 'complete') replayed = createSewer(from, to, rng, crocodiles);
+      if (replayed.status === 'complete') replayed = createSewer(from, to, rng, crocodiles, from > 1);
       return stepSewer(replayed, input, rng);
     });
     expect(again).toEqual(events);

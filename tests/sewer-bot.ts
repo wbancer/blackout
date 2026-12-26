@@ -1,6 +1,6 @@
 import { SIM_HZ } from '../src/sim/constants';
 import { createRng } from '../src/sim/rng';
-import { COLUMN_W, HATCH_Y, type SewerLayout } from '../src/sim/sewer/layout';
+import { COLUMN_W, HATCH_Y, TIERS, tierFloor, type SewerLayout } from '../src/sim/sewer/layout';
 import { stepSewer, type SewerEvent, type SewerState } from '../src/sim/sewer/step';
 import { noInput, type Input } from '../src/sim/types';
 import { distances, explore, footOf, type Cell } from './sewer-search';
@@ -24,7 +24,7 @@ export function stepsLeft({ player, layout }: Readonly<SewerState>): number {
 }
 
 /** What a player who knows the shortest way would press now. */
-export function sewerBotInput({ player, layout }: Readonly<SewerState>): Input {
+export function sewerBotInput({ player, layout, raft }: Readonly<SewerState>): Input {
   const steps = stepsToGoal(layout);
   const column = Math.floor(player.x / COLUMN_W);
   const here = [...steps.keys()].filter((c) => Math.floor(c.x / COLUMN_W) === column);
@@ -40,6 +40,13 @@ export function sewerBotInput({ player, layout }: Readonly<SewerState>): Input {
     else input.right = true;
     return input;
   }
+  if (raft && player.mode === 'ground' && player.y === raft.y) {
+    // In the middle of the raft he waits for the ladder on the other side.
+    const isThere = Math.abs(layout.crossing![1] - player.x) < 20;
+    if (isThere) input.up = true;
+    else if (Math.abs(raft.x - player.x) > 10) input[raft.x > player.x ? 'right' : 'left'] = true;
+    return input;
+  }
   const cell = here.find((c) => c.y === player.y);
   if (!cell) return input;
   // No next one: this is the foot of the ladder to the house.
@@ -49,10 +56,13 @@ export function sewerBotInput({ player, layout }: Readonly<SewerState>): Input {
   return input;
 }
 
-/** Plays until the sewer is complete or the time is up; returns all events and the time it took. */
-export function crossSewer(state: SewerState, maxSeconds: number, rng = createRng(1)): { events: SewerEvent[]; seconds: number } {
+/** Plays until the sewer is complete or the time is up; returns all events and the time it took, and how much of it he spent below the dry tiers. */
+export function crossSewer(state: SewerState, maxSeconds: number, rng = createRng(1)): { events: SewerEvent[]; seconds: number; rafting: number } {
   const events: SewerEvent[] = [];
-  let i = 0;
-  for (; i < maxSeconds * SIM_HZ && state.status === 'playing'; i++) events.push(...stepSewer(state, sewerBotInput(state), rng));
-  return { events, seconds: i / SIM_HZ };
+  let [i, below] = [0, 0];
+  for (; i < maxSeconds * SIM_HZ && state.status === 'playing'; i++) {
+    events.push(...stepSewer(state, sewerBotInput(state), rng));
+    if (state.player.y > tierFloor(TIERS - 1)) below++;
+  }
+  return { events, seconds: i / SIM_HZ, rafting: below / SIM_HZ };
 }

@@ -1,17 +1,20 @@
 import { Container, Graphics, type Renderer } from 'pixi.js';
 import { WORLD_W } from '../sim/constants';
 import { pointsFor } from '../sim/game';
+import { RESPAWN_SECONDS } from '../sim/life';
 import { PLAYER_H } from '../sim/player';
 import { isOver } from '../sim/sewer/crocodile';
 import { isEggLit, type Egg } from '../sim/sewer/egg';
 import { lampLight, type Light } from '../sim/sewer/lamp';
-import { HATCH_Y, SEWER_H, STREET_Y, tierFloor, WALL_W } from '../sim/sewer/layout';
+import { HATCH_Y, SEWER_H, STREET_Y, tierFloor, TIERS, WALL_W, WATER_Y } from '../sim/sewer/layout';
 import type { SewerState } from '../sim/sewer/step';
 import { drawBulb } from './actors/bulb';
 import { drawCreature, drawCreatureEyes } from './actors/creature';
 import { drawCrocodile, drawCrocodileEyes } from './actors/crocodile';
 import { drawEgg, drawEggSheen } from './actors/egg';
 import { createPictures } from './actors/pictures';
+import { drawDrowned } from './actors/player';
+import { bobbing, drawFerryRope, drawRaft, drawRaftLights, lanternOf } from './actors/raft';
 import { BAR_H } from './bar';
 import { createCamera, createSideCamera } from './camera';
 import { createDarkness } from './darkness';
@@ -22,7 +25,7 @@ import { createPlayerView } from './player-view';
 import type { Scene } from './scene';
 import { createTunnels, drawGap, drawWall, drawWallOutline, GAP_H, PIECE_W } from './sewer';
 import { createSky, createStreet, createStreetHouse } from './street';
-import { createWater } from './water';
+import { createWater, wave, type Reflected } from './water';
 
 /** Masonry shown past both ends. */
 const BEYOND = 70;
@@ -30,10 +33,13 @@ const BEYOND = 70;
 const FADE_SECONDS = 0.25;
 const BRICK_DUST = 0xe0a184;
 const LIZARD = 0xb6e04a;
+const SPRAY = 0xbfe2ff;
+/** Within this height above the deck he bobs with the raft, the less the higher. */
+const BOBS_WITHIN = 30;
 
 /** Everything that belongs to one sewer: tunnels, street, water, all that moves, the light, and the camera. */
 export function createSewerScene(state: SewerState, renderer: Renderer): Scene {
-  const { width, walls, houses, goal } = state.layout;
+  const { width, walls, houses, goal, crossing } = state.layout;
   const sky = createSky(width);
   const pieces = Array.from({ length: Math.ceil(width / PIECE_W) }, (_, i) => {
     const view = new Container();
@@ -45,6 +51,7 @@ export function createSewerScene(state: SewerState, renderer: Renderer): Scene {
   const gaps = new Graphics();
   const wallViews = walls.map(() => null as WallView | null);
   const water = createWater();
+  const [rope, raft, raftLights, drowned] = [new Graphics(), new Graphics(), new Graphics(), new Graphics()];
   const player = createPlayerView(true);
   let light: Light | null = null;
   const eggs = createPictures<Egg>((g, egg, t) => drawEgg(g, egg, t, light !== null && isEggLit(light, egg)));
@@ -70,8 +77,8 @@ export function createSewerScene(state: SewerState, renderer: Renderer): Scene {
   /** Below the darkness, and above it. */
   const [level, bright] = [new Container(), new Container()];
   const found = new Container();
-  level.addChild(...pieces.map((p) => p.view), ...buildings.map((b) => b.view), water.view, gaps, eggs.view, crocodiles.view, creatures.view, player.view);
-  bright.addChild(water.glints, found, sheens.view, crocodileEyes.view, creatureEyes.view, bulbs.view, darkness.beam, lamp, invitation.view, effects.view);
+  level.addChild(...pieces.map((p) => p.view), ...buildings.map((b) => b.view), rope, water.view, raft, gaps, eggs.view, crocodiles.view, creatures.view, player.view);
+  bright.addChild(water.bright, raftLights, drowned, found, sheens.view, crocodileEyes.view, creatureEyes.view, bulbs.view, darkness.beam, lamp, invitation.view, effects.view);
   const view = new Container();
   view.addChild(sky.view, level, darkness.dark, bright);
   const motion = createMotion();
@@ -87,9 +94,27 @@ export function createSewerScene(state: SewerState, renderer: Renderer): Scene {
     });
   }
 
+  /** Draws the raft, if there is one, and returns the light of its lantern. */
+  function showRaft(alpha: number) {
+    if (!state.raft || !crossing) return null;
+    const shown = motion.at(state.raft, alpha);
+    drawFerryRope(rope, crossing, shown, time);
+    drawRaft(raft, shown, time);
+    drawRaftLights(raftLights, shown, time);
+    return lanternOf(shown, time);
+  }
+
+  /** What the water mirrors: the lantern, and what the headlamp shines on. */
+  function reflections(lantern: { x: number } | null): Reflected[] {
+    const lights = lantern ? [{ x1: lantern.x - 75, x2: lantern.x + 75, strength: 0.8 }] : [];
+    if (light?.tier !== TIERS) return lights;
+    const [near, far] = [light.x - light.facing * 60, light.x + light.facing * light.reach];
+    return [...lights, { x1: Math.min(near, far), x2: Math.max(near, far), strength: 0.7 }];
+  }
+
   return {
     view,
-    remember: () => motion.remember([state.player, ...state.crocodiles, ...state.creatures]),
+    remember: () => motion.remember([state.player, ...state.crocodiles, ...state.creatures, ...(state.raft ? [state.raft] : [])]),
     react(event) {
       const { player: at } = state;
       switch (event.type) {
@@ -99,6 +124,13 @@ export function createSewerScene(state: SewerState, renderer: Renderer): Scene {
           camera.snap(at.y);
           break;
         case 'died':
+          if (event.cause === 'water') {
+            // He sinks behind the surface.
+            level.addChildAt(player.view, level.getChildIndex(water.view));
+            effects.burst(at.x, WATER_Y, SPRAY, 34, 620);
+            effects.burst(at.x, WATER_Y, 0xffffff, 14, 420);
+            break;
+          }
           // His lamp is out, so he would hardly be seen in the dark.
           bright.addChild(player.view);
           if (event.cause === 'croc') effects.burst(at.x, at.y - 40, 0x2f6fe0, 22, 420);
@@ -130,6 +162,7 @@ export function createSewerScene(state: SewerState, renderer: Renderer): Scene {
     update(alpha, seconds) {
       time += seconds;
       const shown = motion.at(state.player, alpha);
+      if (state.raft?.carries) shown.y += bobbing(time) * Math.max(0, 1 - (state.raft.y - shown.y) / BOBS_WITHIN);
       side.follow(shown.x, seconds);
       camera.follow(shown.y, seconds);
       for (const c of [level, bright]) c.position.set(-side.x, -camera.y);
@@ -146,9 +179,12 @@ export function createSewerScene(state: SewerState, renderer: Renderer): Scene {
       creatures.update(state.creatures, motion, alpha, time);
       creatureEyes.update(state.creatures, motion, alpha, time);
       bulbs.update(state.bulbs, motion, alpha, time);
-      water.update(side.x, time);
+      const lantern = showRaft(alpha);
+      water.update(side.x, time, reflections(lantern));
       player.update(state, shown);
-      darkness.update(side.x, camera.y, light);
+      drowned.visible = shown.deathCause === 'water';
+      if (drowned.visible) drawDrowned(drowned, shown, wave(shown.x, time), RESPAWN_SECONDS - state.respawnIn);
+      darkness.update(side.x, camera.y, light, lantern);
       lamp.visible = light !== null && player.view.visible;
       if (light) lamp.position.set(light.x + light.facing * 4, light.y);
       invitation.update(time);

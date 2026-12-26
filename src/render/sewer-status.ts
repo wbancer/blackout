@@ -2,7 +2,8 @@ import { Container, Graphics } from 'pixi.js';
 import type { Creature } from '../sim/sewer/creature';
 import type { Crocodile } from '../sim/sewer/crocodile';
 import { lampLight } from '../sim/sewer/lamp';
-import { COLUMN_W, tierAt, tierFloor } from '../sim/sewer/layout';
+import { COLUMN_W, tierAt, tierFloor, TIERS } from '../sim/sewer/layout';
+import { RAFT_W } from '../sim/sewer/raft';
 import { houseAtHatch, houseOverhead, type SewerState } from '../sim/sewer/step';
 import { createLabel, LINES, PLACE_X } from './bar';
 import { AMBER, CREAM } from './paint';
@@ -17,6 +18,8 @@ const NEAR_EGG = 700;
 /** So long altogether he is told about eggs. */
 const HINT_SECONDS = 6;
 const CREATURE_NEAR = 700;
+/** How near to the ladder down to the raft he is told about it. */
+const NEAR_LADDER = 60;
 
 /** What cannot wait. */
 function urgent({ player, crocodiles, creatures, bulbs }: SewerState): string | null {
@@ -31,12 +34,22 @@ function urgent({ player, crocodiles, creatures, bulbs }: SewerState): string | 
   return bulbs.length > 0 ? 'Catch the bulb: extra life!' : null;
 }
 
+/** What he has to do at the ladder down to the raft, or on the raft. The way always leads to the right. */
+function raftHint({ player, layout: { crossing }, raft }: SewerState): string | null {
+  if (!crossing || !raft || player.y < tierFloor(TIERS - 1)) return null;
+  const isBelow = Math.abs(raft.x - crossing[0]) < RAFT_W / 2;
+  if (raft.carries || (isBelow && Math.abs(player.x - crossing[0]) < NEAR_LADDER)) return 'Ride across, then hold Up at the ladder';
+  return Math.abs(player.x - crossing[0]) < NEAR_LADDER ? 'Wait for the raft' : null;
+}
+
 /** What the player needs to know right now. */
 function message(state: SewerState): string {
   const { player, layout } = state;
   const { number, x } = layout.goal;
   if (player.mode === 'dead') return '';
   if (houseAtHatch(state)) return `Locked: your key fits house ${number}`;
+  const hint = raftHint(state);
+  if (hint) return hint;
   if (player.mode === 'ladder') return 'Up/Down: climb    Left/Right at a floor: step off';
   if (player.y === tierFloor(0) && Math.abs(x - player.x) < COLUMN_W) return `House ${number}! Climb up and open it`;
   const light = lampLight(player, layout);

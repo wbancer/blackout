@@ -21,8 +21,14 @@ House complete → overlay, Space → sewer under that house → climb to the ho
 
 ## Water and raft
 - From the second sewer on, one place blocks all 4 dry tiers, and only the flooded tier leads past it. [S: "in a few cases"] The first sewer has none.
-- A raft drifts back and forth there at 90, waiting 1.5 s at each end. The ladders on both sides end at deck height, within its path. Climb down when it is below, ride, and grab the other ladder with Up, or jump on and off. [S]
-- The raft carries the player. Touching the water kills (cause 'water'). [D]
+- The barrier is one column boundary with a wall in every dry tier. On each side a ladder leads from the lowest dry tier down to deck height; they are 3 columns (720) apart, with the wall in the middle. It lies at least 5 columns from any house. Without the raft the goal cannot be reached. [D]
+- A raft, 160 wide, drifts back and forth between the two ladders at 120, waiting 1.5 s under each. So nobody waits longer than about 15 s. [D] When the sewer begins it lies at the first ladder. Its deck is at the height of the missing fifth floor (`tierFloor(4)`), 10 above the water.
+- Climb down when it is below, ride, and grab the other ladder with Up, or jump on and off. [S] Climbing down without the raft leaves the player hanging at the end of the ladder, safe; with Down still held he steps onto the raft when it comes. [D]
+- Measured: someone in the middle of the raft can grab the ladder with Up for 2.0 s, 20 off the middle for at least 1.7 s; farther out he has to walk a bit. A jump from the ladder reaches the raft in a window of 1.7 s each time it comes or goes, a jump from its front half to the ladder ahead in one of 2.6 s. Stepping down onto it works for 2.2 s. `tests/raft.test.ts` asserts a bit less.
+- The raft carries the player; he can walk, jump and duck on it. A jump keeps the speed of the raft, or stops with it: he always comes down where he took off, unless he steers. [D]
+- Touching the water kills (cause 'water'), also during protection. [D] There is no way out of the water, and nothing but the raft to stand on. He sinks, and his cap floats up.
+- The bar tells the way when he is at the first of the two ladders or on the raft: "Wait for the raft", "Ride across, then hold Up at the ladder". The second one needs no words for someone who has just left it behind. [D]
+- The raft hangs with a ring at its mast on a rope between two posts: so it is seen to come back. A lantern on it makes it stand out in the dark. Both are on the screen from the lowest dry tier. [D]
 
 ## Headlamp
 A cone of light from the helmet in the direction he faces, 420 long, plus a small glow around him. The rest is dim, not black: slabs, ladders, water, and crocodiles with glowing eyes stay recognisable, as they were in the original. Walls stop the light. [S/D]
@@ -48,8 +54,8 @@ A cone of light from the helmet in the direction he faces, 420 long, plus a smal
 - It ends at the first wall: a wall shelters from it just as it keeps the light from the egg. So it is always gone after a run of 4 columns at most. [D]
 
 ## Death
-As in houses: back at the last safe spot on a dry tier after 1 s, 2 s of protection. Causes: 'croc', 'creature', 'water'. Water kills in spite of protection, like a fall.
+As in houses: back at the last safe spot on a dry tier after 1 s, 2 s of protection. Causes: 'croc', 'creature', 'water'. Water kills in spite of protection, like a fall. After it he returns to the top of the ladder that he came down, on the lowest dry tier; the raft is never a safe spot.
 
 After a bite he returns right behind the jaws, as these have walked on for a second. Should jaws stand on the safe spot, the protection covers him: a crocodile never stands still for longer than 0.5 s, and in 2 s he runs 600. [D]
 
-`npm run difficulty`, for a bot that knows the way and takes no notice of crocodiles: 0.6, 1.0, 1.1 and 1.6 deaths per sewer (1 to 2, 2 to 4, 4 to 5, 5 to 7).
+`npm run difficulty`, for a bot that knows the way and takes no notice of crocodiles: 0.6, 1.0, 0.9 and 1.6 deaths per sewer (1 to 2, 2 to 4, 4 to 5, 5 to 7), none of them in the water, in 27, 66, 38 and 66 s. The raft and the ways to it add 10 to 12 s to that; he spends 7 to 22 s below the dry tiers, 14 as a rule.
