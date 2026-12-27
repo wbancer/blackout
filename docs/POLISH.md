@@ -5,7 +5,7 @@ Details behind step 9 in [SPEC.md](SPEC.md). All of this is [D]. No new content 
 ## Speed
 The goal is 60 frames per second at 4K on an ordinary graphics card. That can only be seen on a real one, so the game must be able to tell how it does, and must have a remedy that works.
 - **`?fps`** in the address shows a small line at the bottom left: frames per second, the slowest frame of the last seconds, the time the script needs per frame, the size of the canvas in pixels, the graphics setting, and the name of the graphics card. Someone can read it out or send a picture of it. Otherwise it costs nothing.
-- **Script time** per frame is measured by itself, because it does not depend on the graphics card: at most 4 ms in the median and 8 ms in the worst 5 % in the busiest house and sewer, on this machine. What takes more is found with a profile and made cheaper.
+- **Script time** per frame is measured by itself, because it does not depend on the graphics card: at most 4 ms in the median and 8 ms in the worst 5 % in the busiest house and sewer, on the development machine (8 cores, no graphics card). What takes more is found with a profile and made cheaper.
 - **Draw calls** and large layers that cover the whole screen are counted per scene and written down; those that bring nothing go.
 - **Graphics: Low** becomes a real remedy: besides what it does now, the canvas gets at most as many pixels as 1920x1080 and the browser enlarges it. High stays as sharp as the screen.
 - **Hint:** if the game runs below 45 frames per second for 5 s in a row on High, it says once "Runs slowly? Settings > Graphics: Low". It changes nothing by itself. Never in the first 5 s of a scene, in a pause or in a hidden tab, and never again once it was shown.
@@ -30,7 +30,7 @@ The scripted player so far never dodges. Its deaths tell which house is harder t
 
 ## Settled for speed and browsers [D]
 - **On a real graphics card** (`?house=12&fps`, Chromium on an Apple M5 Max, 3122x1756, High): 120 frames per second, slowest frame 9 ms, script 1.7 ms. This is a fast computer; an ordinary one has not been measured yet.
-**Proof** below is what does not depend on the graphics card: script time, draw calls, sizes, the start. Frame rates at 4K are not proven: this machine has no graphics card that a browser can use. `?fps` on a real one tells.
+**Proof** below is what does not depend on the graphics card: script time, draw calls, sizes, the start. The development machine has no graphics card that a browser can use, so frame rates come from `?fps` on real ones.
 
 Script time per frame in Chromium, 200 frames, a canvas of 640x360 (a large one costs the script the same), in ms:
 
@@ -51,12 +51,12 @@ Script time per frame in Chromium, 200 frames, a canvas of 640x360 (a large one 
 - **Graphics: Low** at 4K paints a quarter of the pixels, 3.8 to 4.3 times over, with a light map of 240x135. Edges and letters are visibly softer there.
 - **Look on High:** the same moments before and after differ by single pixels at outlines. While he blinks after a death, his elbows and knees shine through a little. The crackle of a spark fades in steps of four pieces instead of one by one.
 - **Hint:** it stands at the bottom for 8 s, and while a pause lasts. Counted second by second, so that one quick frame does not put it off. After a pause its first 5 s begin again. It comes only in a game, not on the title.
-- **Start** of the built game on this machine: the title is seen 0.1 to 0.3 s after the last file is there. While the sounds are made nothing stands still for 100 ms any more (before: twice for 80 to 230 ms); they are rendered in slices one after the other, which takes 3 s instead of 2. On the first visit the title itself takes one stretch of 0.2 s.
+- **Start** of the built game on the development machine: the title is seen 0.1 to 0.3 s after the last file is there. While the sounds are made nothing stands still for 100 ms any more (before: twice for 80 to 230 ms); they are rendered in slices one after the other, which takes 3 s instead of 2. On the first visit the title itself takes one stretch of 0.2 s.
 
 **Browsers.** `npm run e2e:browsers` checks the others in 15 s; it is not part of `npm run e2e`. See `playwright.browsers.config.ts`.
 - Chromium: the whole suite. Edge is the same inside, but was not started.
 - Firefox 162: title, house, sewer, sound, pause and saving work, and it looks the same. `?fps` showed about 6 ms of script in house 5, where Chromium showed 3 to 4 in house 1: probably slower, but not compared in the same scene. It names only the family of the graphics card. Under Linux it has WebGL only in a window, so the test needs `--headed` there.
-- **Safari: not checked.** WebKit of Playwright does not start on this machine, because system libraries are missing (`npx playwright install-deps webkit` gets them). The test for it is there: `-- --project webkit`.
+- **Safari: not checked.** WebKit of Playwright does not start on the development machine, because system libraries are missing (`npx playwright install-deps webkit` gets them). The test for it is there: `-- --project webkit`.
 
 ## Settled for difficulty [D]
 **The careful player** (`tests/careful-*.ts`) plays whole games in `npm run difficulty`, 360 of them in about a minute, besides the bot that never dodges.

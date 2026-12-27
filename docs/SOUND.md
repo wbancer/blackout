@@ -51,7 +51,7 @@ Details behind "Sound" in [SPEC.md](SPEC.md). All of this is [D]. All sounds are
 ## Checks
 - Every recipe and tune is rendered in the browser with an `OfflineAudioContext` and measured: not silent, no value above 1, no jump at its start and end, length as meant, share above 6 kHz small. The loudness of the sounds follows the order above.
 - A whole house and a sewer are recorded in the same way with all that sounds at once: no clipping.
-- Files for listening are written to the scratch folder. Whether it is pleasant, only a person can judge.
+- Whether it is pleasant, only a person can judge.
 
 ## Settled in slice B [D]
 - **Key and tempo:** everything belongs to D. The title is in D minor at 125 beats a minute: 16 bars, 30.72 s, form A A' B A''. A beat is as long as a house of the ending takes to light up. The ending is the same tune in D major, after eight notes for the first eight houses, and closes with a long chord.

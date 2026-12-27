@@ -1,15 +1,21 @@
 # Blackout
 
+![The title screen: a brick house with a glowing sign](docs/images/title.png)
+
 A browser game in the spirit of *Electrician* (Synapse, 1984, Atari 8-bit): wire up dark apartment houses floor by floor, keep vermin off the sockets, and find your way through the sewer to the next house. Eight houses, seven sewers, one ending.
 
 The rules follow the original. Pictures, sound, music and code are new and made entirely in code; nothing is copied. Everything is drawn at the resolution of the screen, so it is sharp at 4K.
 
-Play it at https://blackoutgame.dev, or run it yourself (needs Node 24):
+**Play it at https://blackoutgame.dev**, or run it yourself (needs Node 24):
 
 ```
 npm install
 npm run dev        # then open http://localhost:5173
 ```
+
+| | |
+|---|---|
+| ![A house with all corridors live](docs/images/house.png) | ![The sewer, with crocodiles](docs/images/sewer.png) |
 
 ## How to play
 
@@ -52,7 +58,7 @@ Add these to the address. A game started with one of the first three saves nothi
 | `npm run e2e:browsers -- --project firefox` | short test in another browser; on Linux add `--headed` |
 | `npm run difficulty` | lets scripted players play and prints how hard each part is |
 | `npm run build` | builds into `dist/` |
-| `npm run deploy` | builds and uploads to Cloudflare, which serves https://blackoutgame.dev (sign in once with `npx wrangler login --device`) |
+| `npm run deploy` | for the maintainer: builds and uploads to Cloudflare, which serves https://blackoutgame.dev (sign in once with `npx wrangler login --device`). A copy of the game needs its own name and address in `wrangler.jsonc` |
 
 ```
 src/sim/      the game itself: pure, 120 steps per second, seeded chance; knows no screen, sound or browser
@@ -72,3 +78,13 @@ The rule that holds it together: `src/sim` never imports anything from outside i
 ## Documents
 
 [SPEC](docs/SPEC.md) (overview) · [ENEMIES](docs/ENEMIES.md) · [SEWER](docs/SEWER.md) · [GAME](docs/GAME.md) (battery, last houses, ending) · [ART](docs/ART.md) · [MENUS](docs/MENUS.md) · [SOUND](docs/SOUND.md) · [POLISH](docs/POLISH.md)
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Do you remember the original and something is different here? Open an issue.
+
+## Licence
+
+[MIT](LICENSE). The built game contains PixiJS and a few small libraries; their licences are in `licenses.txt` next to it.
+
+This is a fan project. It has no connection to Synapse Software, Atari or whoever holds the rights to *Electrician*, and contains nothing from that game.

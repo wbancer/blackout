@@ -1,14 +1,12 @@
-# Blackout: spec and build plan
+# Blackout: specification
 
-## Context
+## Aim
 
-You want to play something like *Electrician* (Synapse, Atari 8-bit, 1984) at FullHD/4K. This is a new build.
+A game in the spirit of *Electrician* (Synapse, Atari 8-bit, 1984) for the screens of today: **the rules of 1984 with a modern feel**, **crisp vector art with real lighting**, **in the browser**.
 
-Your choices: **faithful 1984 rules with modern feel**, **crisp vector art with real lighting**, **browser game**.
+All art, sound and code are original. Nothing is copied from the 1984 game.
 
-All art, sound and code will be original. Nothing is copied from the 1984 game. Intended for personal use. The name *Blackout* is not that of the original; before publishing, check that no other game holds it.
-
-Marks used below: **[S]** = from a source (Hardcore Gaming 101, Atarimania player notes, original screenshots). **[D]** = my design decision, because no source covers it. If you remember it differently, correct it.
+Marks used in all documents: **[S]** = from a source about the original (Hardcore Gaming 101, player notes on Atarimania, screenshots). **[D]** = a design decision of this project, because no source covers it. Corrections by people who remember the original are welcome.
 
 ## Game spec
 
@@ -19,7 +17,7 @@ House → basement exit → sewer → next house → … → ending screen. [S]
 
 ### House level
 - Cross-section of a tower, scrolling vertically. Rooms are stacked with crawl corridors between them. A live power main runs down each side. [S]
-- Ladders stand free on both outer sides, a jump away from every upper floor. Jump off with Space plus a direction; jump back and hold Up or Down to grab one. Missing means falling. [user feedback, 2026-12-26]
+- Ladders stand free on both outer sides, a jump away from every upper floor. Jump off with Space plus a direction; jump back and hold Up or Down to grab one. Missing means falling. [D, from playing it]
 - Later houses have two room columns with a gap you must jump. [S]
 - **Wiring [S]:**
   - Hold *Wire* while moving to lay cable along the corridor.
@@ -32,7 +30,7 @@ House → basement exit → sewer → next house → … → ending screen. [S]
 - **Walking TV:** powering a room's TV makes it drop into the corridor and walk left. Catch it for an extra life. [S]
 - **Exit:** once every corridor is live, connect the key at the bottom to open the sewer hatch. [S]
 - **Falling:** up to two storeys is survivable, more kills. [S]
-- **Jump:** 90 units high (a bit more than the player) and about 200 long, just fitting the 180-high corridors. [user feedback, 2026-12-26]
+- **Jump:** 90 units high (a bit more than the player) and about 200 long, just fitting the 180-high corridors. [D, from playing it]
 
 | Enemy | Behaviour | Counter |
 |---|---|---|
@@ -100,38 +98,35 @@ src/
     sewer/              generate, crocodile, egg, raft, step
   data/houses.ts        the 8 houses: rooms, sockets, enemies, palette
   render/   app (scaling, camera), lighting, house, sewer, actors/*, hud, effects
-  audio/    synth, sounds
+  audio/    what is to be heard, recipes, tunes, mixer
   input/    keyboard, gamepad → one Input object
-  ui/       title, pause, settings, gameover
-  main.ts   loop with render interpolation
+  ui/       contents and behaviour of the menus
+  main.ts   ties it all together
 tests/      sim unit tests;  e2e/  Playwright smoke and screenshots
 ```
 
 Wiring model: each corridor holds `laid: boolean[]` (20-unit cells between the mains) and `sockets: {cell, side, connected}[]`. It is live when all of both are true. Chewing only disconnects sockets.
 
-## Build steps
+## How it was built
 
-Each step is one subagent task (Opus): failing tests first, then code. I review and run it before starting the next.
+In nine steps, each with failing tests first. The other documents belong to them and still name them. Steps 7 and 8 were done in two slices, A and B:
 
-1. **Scaffold:** project setup, scripts, fixed-step loop, scaling, input. *Test:* loop timing, input mapping.
-2. **Movement:** walk, jump, ladders, gaps, falls. *Test:* jump clears a gap; a two-storey fall survives, a three-storey fall kills; ladder to floor and back.
-3. **Wiring and house 1:** first playable build with simple shapes. *Test:* corridor goes live only when complete; exit needs all corridors live.
-4. **House enemies, TV, lives, score:** *Test:* one per behaviour in the table above.
-5. **Sewer:** generator, headlamp, crocodiles, eggs, raft, keys. *Test:* 1,000 seeds are all solvable; only the matching house opens.
-6. **All 8 houses, battery, ending:** *Test:* every house is well formed and can be finished by a scripted player.
-7. **Final art and lighting:** characters, rooms, light map, bloom, particles, HUD dials.
-8. **Audio, menus, saves, gamepad.**
-9. **Polish:** difficulty tuning, performance, README. Exact rules: [POLISH.md](POLISH.md).
-
-**Checkpoint after step 3:** you play house 1 and tell me whether the movement and wiring feel right before I build on it.
+1. Scaffold: loop, scaling, input
+2. Movement
+3. Wiring and house 1
+4. Enemies, TV, lives, score ([ENEMIES.md](ENEMIES.md))
+5. Sewer ([SEWER.md](SEWER.md))
+6. All eight houses, battery, ending ([GAME.md](GAME.md))
+7. Final art and lighting ([ART.md](ART.md))
+8. Menus, saves, gamepad ([MENUS.md](MENUS.md)), sound and music ([SOUND.md](SOUND.md))
+9. Polish: speed, browsers, difficulty ([POLISH.md](POLISH.md))
 
 ## Verification
 
-- `npm test`, `npm run typecheck` and `npm run build` pass after every step.
-- Playwright starts the real game, plays part of house 1 with key presses, checks for console errors, and takes screenshots at 1920×1080 and 3840×2160 that I inspect.
-- A scripted player finishes all 8 houses and sewers in the simulation, proving the game can be completed (the original shipped with a bug that made it unbeatable).
-- Performance target is 60 fps at 4K. This machine has a virtual GPU, so I can only measure simulation and draw cost here. **You need to confirm the frame rate on your real screen**; the quality setting lowers bloom and light resolution if needed.
-- To play: see the [README](../README.md).
+- `npm test`, `npm run typecheck` and `npm run build` pass after every change.
+- Playwright starts the real game, plays with real keys, and fails on any console error, at 1920×1080 and at 3840×2160.
+- A scripted player finishes all 8 houses and sewers, which proves that the game can be completed (the original shipped with a bug that made it unbeatable).
+- The goal is 60 frames per second at 4K. `?fps` in the address shows how it does.
 
 ## Not included
 

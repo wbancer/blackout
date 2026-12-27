@@ -1,0 +1,27 @@
+name: Bug report
+description: Something in the game is wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where in the game?
+      placeholder: House 7, second corridor from the top
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and system
+      placeholder: Firefox 150 on Windows 11
+    validations:
+      required: true
+  - type: input
+    id: fps
+    attributes:
+      label: Speed
+      description: Only if it does not run smoothly. Add ?fps to the address and copy the line at the bottom left.
