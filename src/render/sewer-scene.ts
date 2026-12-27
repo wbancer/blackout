@@ -19,6 +19,7 @@ import { BAR_H } from './bar';
 import { createCamera, createSideCamera } from './camera';
 import { createDarkness } from './darkness';
 import { createEffects } from './effects';
+import type { Quality } from './light-map';
 import { createMotion } from './motion';
 import { ALARM, AMBER, createText, drawGlow, LIVE_GREEN } from './paint';
 import { createPlayerView } from './player-view';
@@ -38,7 +39,7 @@ const SPRAY = 0xbfe2ff;
 const BOBS_WITHIN = 30;
 
 /** Everything that belongs to one sewer: tunnels, street, water, all that moves, the light, and the camera. */
-export function createSewerScene(state: SewerState, renderer: Renderer): Scene {
+export function createSewerScene(state: SewerState, renderer: Renderer, quality: Quality): Scene {
   const { width, walls, houses, goal, crossing } = state.layout;
   const sky = createSky(width);
   const pieces = Array.from({ length: Math.ceil(width / PIECE_W) }, (_, i) => {
@@ -66,7 +67,7 @@ export function createSewerScene(state: SewerState, renderer: Renderer): Scene {
   const creatureEyes = createPictures(drawCreatureEyes);
   const bulbs = createPictures(drawBulb);
   const effects = createEffects();
-  const darkness = createDarkness(renderer, state.layout);
+  const darkness = createDarkness(renderer, state.layout, quality);
   const lamp = new Graphics();
   drawGlow(lamp, 0, 0, 34, 0xfff1c4);
   lamp.blendMode = 'add';
@@ -186,7 +187,7 @@ export function createSewerScene(state: SewerState, renderer: Renderer): Scene {
       bulbs.update(state.bulbs, motion, alpha, time);
       const lantern = showRaft(alpha);
       water.update(side.x, time, reflections(lantern));
-      player.update(state, shown);
+      player.update(state, shown, seconds);
       drowned.visible = shown.deathCause === 'water';
       if (drowned.visible) drawDrowned(drowned, shown, wave(shown.x, time), RESPAWN_SECONDS - state.respawnIn);
       darkness.update(side.x, camera.y, light, lantern);

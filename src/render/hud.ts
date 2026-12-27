@@ -34,8 +34,8 @@ export function createHud() {
   const lives = createLabel(LIVES_X + 58, BAR_H / 2 - 2, 38, CREAM);
   const head = new Graphics();
   drawHead(head, 0);
-  head.scale.set(1.8);
-  head.position.set(LIVES_X + 14, 23);
+  head.scale.set(1.75);
+  head.position.set(LIVES_X + 10, 24);
   const meter = createMeter(6, 'KWH');
   meter.view.x = METER_X;
   const battery = createMeter(4, 'BATTERY');

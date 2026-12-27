@@ -1,22 +1,17 @@
 import { Container, Graphics } from 'pixi.js';
-import { WORLD_W } from '../sim/constants';
-import { CABLE_H, corridorAt, corridorFloor, CORRIDOR_H, HATCH, HOUSE_LEFT, HOUSE_RIGHT, MAINS_X, ROOMS_LEFT, ROOMS_RIGHT, SLAB_H, type HouseLayout } from '../sim/house/layout';
+import { WORLD_H } from '../sim/constants';
+import { CABLE_H, corridorAt, corridorFloor, CORRIDOR_H, HATCH, SLAB_H } from '../sim/house/layout';
 import { isExitOpen, type HouseState } from '../sim/house/step';
 import { socketInReach, type Corridor, type Socket } from '../sim/house/wiring';
-import { drawCorridor, socketY } from './corridor';
-import { AMBER, CABLE_LIVE, createText, drawGlow, LIVE_GREEN } from './paint';
-import { drawRoom } from './room';
-
-const WALL = 0x464b57;
-const SHELL = 0x9da3af;
-const SHELL_SHADE = 0x757b88;
-const GROUND = 0x24222b;
-const LADDER = 0x4fc06a;
-
-/** Underside of the roof. */
-export const ROOF_Y = corridorFloor(0) - CORRIDOR_H;
-
-const FLASH_SECONDS = 0.7;
+import { drawCorridor, drawCurrent, drawLivePlugs, drawPulse, HALO_STROKES, LIVE_STROKES } from './corridor';
+import { PULSE_SECONDS, swayAt } from './going-live';
+import type { RoomLight } from './house-lights';
+import type { HouseLook } from './house-look';
+import { ALARM, AMBER, createText, LIVE_GREEN, shade } from './paint';
+import { createRoof } from './roof';
+import { createRoomView } from './room';
+import { drawEdges, drawGround, drawLadders, drawMains, drawShell, MAINS_HALO, traceMains } from './shell';
+import { socketY } from './socket';
 
 /** The socket the player could connect from where he stands. */
 export function reachableSocket({ player, corridors, layout }: HouseState): Socket | undefined {
@@ -25,124 +20,128 @@ export function reachableSocket({ player, corridors, layout }: HouseState): Sock
   return corridor && (socketInReach(corridor, player.x, 'down') ?? socketInReach(corridor, player.x, 'up'));
 }
 
-/** Picture of the house in level coordinates. Parts are redrawn only when their wiring changes. */
-export function createHouseView({ def, layout }: HouseState) {
-  const view = new Container();
-  const rooms = layout.rooms.map(() => new Graphics());
-  const corridors = Array.from({ length: layout.rows + 1 }, () => new Graphics());
-  const flashes = corridors.map((_, c) => createFlash(layout, c));
+/** Pictures of the house in level coordinates. Parts are redrawn only when their wiring changes. */
+export function createHouseView({ def, layout }: HouseState, look: HouseLook) {
+  const ground = corridorFloor(layout.rows);
+  const surroundings = new Graphics();
+  drawGround(surroundings, layout);
+  drawLadders(surroundings, layout);
+  const shell = new Graphics();
+  drawShell(shell, layout, look);
+  shell.tint = look.tint;
+  const roof = createRoof(def.number, look);
+  const rooms = layout.rooms.map((outer, i) => createRoomView(outer, def.rooms[i]!, look.rooms[i]!));
+  const edges = new Graphics();
+  drawEdges(edges, layout);
+  const mains = new Graphics();
+  drawMains(mains, layout);
+  const mainsHalo = new Graphics();
+  traceMains(mainsHalo, ground);
+  mainsHalo.stroke(MAINS_HALO);
+  const corridors = Array.from({ length: layout.rows + 1 }, (_, c) => createCorridorView(corridorFloor(c)));
   const hatch = new Graphics();
+  const hatchHalo = new Graphics().rect(HATCH.x - HATCH.halfW, ground, 2 * HATCH.halfW, 14).fill(LIVE_GREEN);
+
+  const scenery = new Container();
+  scenery.addChild(surroundings, roof.view, shell, ...rooms.map((r) => r.view));
+  const wiring = new Container();
+  wiring.addChild(edges, mains, ...corridors.map((c) => c.view), hatch);
+  const shine = new Container();
+  shine.addChild(mainsHalo, ...corridors.map((c) => c.halo), ...rooms.map((r) => r.shine), hatchHalo);
   const hatchLabel = createText({ fontSize: 24, fontWeight: 'bold', fill: LIVE_GREEN });
   hatchLabel.text = '▼ Open hatch: press Down';
   hatchLabel.anchor.set(0.5, 0);
-  hatchLabel.position.set(HATCH.x, corridorFloor(layout.rows) + 34);
+  hatchLabel.position.set(HATCH.x, ground + 34);
   const prompt = createPrompt();
-  view.addChild(createShell(layout), ...rooms, ...corridors, ...flashes, hatch, hatchLabel, prompt.view);
+  const signs = new Container();
+  signs.addChild(hatchLabel, prompt.view);
 
-  let drawn: (Corridor | undefined)[] = [];
   let exitOpen: boolean | undefined;
 
   return {
-    view,
-    update(state: HouseState, seconds: number) {
-      const changed = state.corridors.map((c, i) => c !== drawn[i]);
-      const switched = state.corridors.map((c, i) => c.live !== drawn[i]?.live);
+    /** The house and all that stands around it, to be lit like a room. */
+    scenery,
+    /** The cables, the way out and the edges of the floors, which stand out more. */
+    wiring,
+    /** What helps the player, always in full light. */
+    signs,
+    /** What gives a halo. */
+    shine,
+    /** `ages`: of the live corridors, see `createLiveClock`. */
+    update(state: HouseState, ages: readonly (number | null)[], lights: readonly RoomLight[], cameraY: number, time: number, seconds: number) {
+      const isSeen = (top: number, bottom: number) => bottom > cameraY && top < cameraY + WORLD_H;
       state.corridors.forEach((corridor, c) => {
-        if (changed[c]) drawCorridor(corridors[c]!, corridor, corridorFloor(c));
-        const flash = flashes[c]!;
-        flash.alpha = corridor.live && drawn[c]?.live === false ? 1 : Math.max(0, flash.alpha - seconds / FLASH_SECONDS);
+        const floor = corridorFloor(c);
+        const { view, halo } = corridors[c]!;
+        view.visible = halo.visible = isSeen(floor - CORRIDOR_H - SLAB_H, floor + SLAB_H + 10);
+        corridors[c]!.update(corridor, ages[c]!);
       });
-      rooms.forEach((g, i) => {
-        const row = Math.floor(i / layout.columns);
-        if (!switched[row] && !switched[row + 1]) return;
-        drawRoom(g, layout.rooms[i]!, def.rooms[i]!, state.corridors[row]!.live, state.corridors[row + 1]!.live);
+      rooms.forEach((room, i) => {
+        const { y, h } = layout.rooms[i]!;
+        room.view.visible = room.shine.visible = isSeen(y, y + h);
+        if (!room.view.visible) return;
+        const age = ages[Math.floor(i / layout.columns)] ?? 0;
+        room.update(lights[i]!, swayAt(Math.max(0, age - PULSE_SECONDS)), time);
       });
-      drawn = [...state.corridors];
 
       if (isExitOpen(state) !== exitOpen) {
         exitOpen = isExitOpen(state);
-        drawHatch(hatch, corridorFloor(layout.rows), exitOpen);
-        hatchLabel.visible = exitOpen;
+        drawHatch(hatch, ground, exitOpen);
+        hatchLabel.visible = hatchHalo.visible = exitOpen;
+        roof.light(exitOpen);
       }
       prompt.update(reachableSocket(state), corridorFloor(corridorAt(layout, state.player.y) ?? 0), seconds);
     },
   };
 }
 
-/** The house and all that stands around it. */
-function createShell(layout: HouseLayout): Graphics {
-  const { height, rows, terrain } = layout;
-  const g = new Graphics();
-  const ground = corridorFloor(rows);
-  drawShell(g, layout);
-  g.rect(0, ground, WORLD_W, height - ground).fill(GROUND);
-  g.rect(0, ground, WORLD_W, 7).fill(SHELL_SHADE);
-  drawMains(g, layout);
-  for (const { x, top, bottom } of terrain.ladders) {
-    for (const side of [-18, 18]) g.moveTo(x + side, top - 6).lineTo(x + side, bottom);
-    for (let y = top + 12; y < bottom; y += 24) g.moveTo(x - 18, y).lineTo(x + 18, y);
-  }
-  g.stroke({ width: 6, color: LADDER });
-  return g;
-}
-
-/** Walls, roof and slabs. */
-export function drawShell(g: Graphics, { rows, rooms, terrain }: HouseLayout): void {
-  const ground = corridorFloor(rows);
-
-  // On the roof: chimney and aerial.
-  g.rect(560, ROOF_Y - 90, 64, 80).fill(SHELL_SHADE).rect(550, ROOF_Y - 98, 84, 12).fill(SHELL);
-  g.moveTo(1350, ROOF_Y).lineTo(1350, ROOF_Y - 104).moveTo(1312, ROOF_Y - 92).lineTo(1388, ROOF_Y - 92);
-  g.moveTo(1324, ROOF_Y - 74).lineTo(1376, ROOF_Y - 74).stroke({ width: 4, color: SHELL_SHADE });
-
-  g.rect(HOUSE_LEFT, ROOF_Y, HOUSE_RIGHT - HOUSE_LEFT, ground - ROOF_Y).fill(WALL);
-  g.rect(HOUSE_LEFT, ROOF_Y - SLAB_H, HOUSE_RIGHT - HOUSE_LEFT, SLAB_H).fill(SHELL);
-  g.rect(HOUSE_LEFT, ROOF_Y - 5, HOUSE_RIGHT - HOUSE_LEFT, 5).fill(SHELL_SHADE);
-
-  for (const { x, y, w, h } of rooms) {
-    g.rect(x, y, w, h).fill(SHELL);
-    g.rect(x, y + h - 5, w, 5).fill(SHELL_SHADE);
-  }
-  for (const { x1, x2, y } of terrain.platforms) {
-    g.rect(x1, y, x2 - x1, SLAB_H).fill(SHELL);
-    g.rect(x1, y + SLAB_H - 5, x2 - x1, 5).fill(SHELL_SHADE);
-  }
-}
-
-/** The live mains on both sides. */
-export function drawMains(g: Graphics, { rows }: HouseLayout): void {
-  for (const { width, alpha, color } of [
-    { width: 26, alpha: 0.15, color: CABLE_LIVE },
-    { width: 10, alpha: 1, color: 0xd646bb },
-    { width: 3, alpha: 1, color: 0xffc4f3 },
-  ]) {
-    for (const x of MAINS_X) g.moveTo(x, ROOF_Y).lineTo(x, corridorFloor(rows));
-    g.stroke({ width, alpha, color });
-  }
-}
-
-/** Bright wash over a corridor that has just gone live, and over the rooms it feeds. */
-function createFlash({ rows }: HouseLayout, c: number): Graphics {
-  const top = corridorFloor(c) - (c === 0 ? CORRIDOR_H : CORRIDOR_H + 200);
-  const bottom = corridorFloor(c) + (c === rows ? 0 : 200);
-  const g = new Graphics()
-    .rect(ROOMS_LEFT, top, ROOMS_RIGHT - ROOMS_LEFT, bottom - top)
-    .fill({ color: 0xfff2d0, alpha: 0.35 })
-    .rect(MAINS_X[0], corridorFloor(c) - CABLE_H - 24, MAINS_X[1] - MAINS_X[0], 48)
-    .fill({ color: 0xffffff, alpha: 0.6 });
-  g.alpha = 0;
-  return g;
+/** The cable of a corridor and its sockets, without and with current. */
+function createCorridorView(floor: number) {
+  const [dead, current, plugs, pulse, halo] = [new Graphics(), new Graphics(), new Graphics(), new Graphics(), new Graphics()];
+  const view = new Container();
+  view.addChild(dead, current, plugs, pulse);
+  let drawn: Corridor | undefined;
+  /** Whether the picture of the current is final. */
+  let isDone = false;
+  return {
+    view,
+    halo,
+    update(corridor: Corridor, age: number | null) {
+      if (corridor !== drawn) drawCorridor(dead, corridor, floor);
+      drawn = corridor;
+      if (age === null || isDone) return;
+      isDone = age >= PULSE_SECONDS;
+      for (const [g, strokes] of [[current, LIVE_STROKES], [halo, HALO_STROKES]] as const) {
+        g.clear();
+        drawCurrent(g, corridor, floor, age, strokes);
+      }
+      pulse.clear();
+      if (isDone) drawLivePlugs(plugs, corridor, floor);
+      else {
+        drawPulse(pulse, corridor, floor, age);
+        drawPulse(halo, corridor, floor, age);
+      }
+    },
+  };
 }
 
 function drawHatch(g: Graphics, floor: number, open: boolean) {
   const { x, halfW } = HATCH;
+  const [left, w] = [x - halfW, 2 * halfW];
   g.clear();
-  if (open) drawGlow(g, x, floor + 8, 130, LIVE_GREEN);
-  g.roundRect(x - halfW - 8, floor - 2, 2 * halfW + 16, 26, 4).fill(0x6a707c);
-  g.rect(x - halfW, floor, 2 * halfW, 20).fill(open ? LIVE_GREEN : 0x3a3e48);
-  if (open) return;
+  g.roundRect(left - 9, floor - 3, w + 18, 27, 4).fill(0x20232c);
+  g.roundRect(left - 7, floor - 1, w + 14, 23, 3).fill(0x7a8294).rect(left - 5, floor - 1, w + 10, 2).fill(0xc4ccdd);
+  for (const dx of [-halfW - 3.5, halfW + 3.5]) g.circle(x + dx, floor + 11, 1.8).fill(0x3a3e48);
+  if (open) {
+    g.rect(left, floor + 1, w, 18).fill(LIVE_GREEN).rect(left, floor + 1, w, 5).fill(0xc9ffd8);
+    // Rungs, on the way down.
+    for (const dx of [-14, 14]) g.rect(x + dx - 2, floor + 1, 4, 18);
+    g.rect(x - 14, floor + 9, 28, 3.5).fill(shade(LIVE_GREEN, -0.5));
+    return;
+  }
+  g.rect(left, floor + 1, w, 18).fill(0x3a3e48);
   for (let i = -3; i <= 3; i++) g.poly([x + i * 12 - 5, floor + 18, x + i * 12 + 1, floor + 18, x + i * 12 + 7, floor + 2, x + i * 12 + 1, floor + 2]);
-  g.fill(0xc9502f);
+  g.fill(shade(ALARM, -0.2));
 }
 
 /** Arrow and frame at the socket in reach. */

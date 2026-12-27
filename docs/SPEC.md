@@ -79,12 +79,14 @@ Modern feel: variable jump height, short coyote time and jump buffering, snap to
 - Additions: night skyline, dark rooms that flood with warm light, glowing cable, spark particles, headlamp cone with wall shadows, water reflections, small screen shake (can be turned off).
 - Sound is synthesised in code: footsteps, cable, connect, power-up swell, zaps, live-wire hum, sewer drips, and a short original title tune.
 
+Exact rules: [ART.md](ART.md).
+
 ### Menus
 Title, how-to-play, pause, settings (volume, shake, quality), game over, ending. High scores and settings are stored in the browser. You can start from any house already reached.
 
 ## Architecture
 
-TypeScript, Vite, PixiJS v8 (WebGL), `pixi-filters` for bloom, Vitest, Playwright.
+TypeScript, Vite, PixiJS v8 (WebGL), Vitest, Playwright.
 
 Main rule: **the simulation never imports rendering, audio or browser code.** It advances at a fixed 120 Hz from `(state, input)` with a seeded random generator, so every rule is testable without a screen. It emits events (`corridorLive`, `zap`, `lifeLost`…) that drive effects, sound and score.
 

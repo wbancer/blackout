@@ -1,8 +1,8 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, type Renderer } from 'pixi.js';
 import { WORLD_W } from '../sim/constants';
 import { pointsFor, type GameEvent } from '../sim/game';
 import type { Enemy } from '../sim/house/enemies/step';
-import { corridorFloor } from '../sim/house/layout';
+import { CABLE_H, corridorFloor, CORRIDOR_H, HOUSE_LEFT, HOUSE_RIGHT, MAINS_X, SLAB_H } from '../sim/house/layout';
 import type { HouseState } from '../sim/house/step';
 import { webHolding } from '../sim/house/web';
 import { approach, PLAYER_H, type Player } from '../sim/player';
@@ -17,21 +17,30 @@ import { drawTv } from './actors/tv';
 import { drawWeb } from './actors/web';
 import { createBackdrop } from './backdrop';
 import { createCamera } from './camera';
-import { drawChewing, socketY } from './corridor';
+import { drawChewing } from './corridor';
 import { createEffects, type Effects } from './effects';
+import { branchFill, createLiveClock, PULSE_SECONDS, shakeAt } from './going-live';
 import { createHouseView } from './house';
+import { createHouseLighting } from './house-lighting';
+import { roomLights } from './house-lights';
+import { houseLook } from './house-look';
+import type { Quality } from './light-map';
 import { createMotion } from './motion';
-import { ALARM, AMBER, CREAM, LIVE_GREEN } from './paint';
+import { ALARM, AMBER, CABLE_LIVE, CREAM, LIVE_GREEN } from './paint';
 import { createPlayerView } from './player-view';
 import type { Scene } from './scene';
+import { ROOF_Y } from './shell';
+import { socketY } from './socket';
 
 const DUST = 0xc9cdd6;
+const PLASTER_DUST = 0x9298ad;
 const VENOM = 0x9be04a;
+const HOT_PINK = 0xffc4f3;
 /** Between two flakes that fall from a chewed connection. */
 const CRUMB_SECONDS = 0.05;
 
 /** The dark that comes over the house when the battery is empty, and how fast it does. */
-const GLOOM = 0.72;
+const GLOOM = 0.6;
 const GLOOM_SECONDS = 0.25;
 
 /** Between two glowing flakes that a spark leaves behind. */
@@ -52,11 +61,16 @@ function drawEnemy(g: Graphics, enemy: Readonly<Enemy>, time: number) {
   }
 }
 
-/** Everything that belongs to one house: its picture, the city behind it, all that moves in it, and the camera. */
-export function createHouseScene(state: HouseState): Scene {
+/** The city goes on so far behind the edges of the house, which shakes at times. */
+const SHAKE_ROOM = 9;
+
+/** Everything that belongs to one house: its picture, the city behind it, all that moves in it, the light, and the camera. */
+export function createHouseScene(state: HouseState, renderer: Renderer, quality: Quality): Scene {
   const { height } = state.layout;
-  const backdrop = createBackdrop(height);
-  const house = createHouseView(state);
+  const backdrop = createBackdrop(height, { x1: HOUSE_LEFT + SHAKE_ROOM, x2: HOUSE_RIGHT - SHAKE_ROOM, top: ROOF_Y });
+  const house = createHouseView(state, houseLook(state.def));
+  const lighting = createHouseLighting(renderer, state, quality);
+  const clock = createLiveClock();
   const chewing = new Graphics();
   const tvs = createPictures(drawTv);
   const webs = new Graphics();
@@ -66,10 +80,14 @@ export function createHouseScene(state: HouseState): Scene {
   const player = createPlayerView();
   const effects = createEffects();
   const camera = createCamera(height, state.player.y);
-  const level = new Container();
-  level.addChild(house.view, chewing, tvs.view, enemies.view, gloom, player.view, webs, effects.view);
+  lighting.shining.addChild(house.shine, effects.shine);
+  /** The house, what moves in it, and what is in full light at any time. */
+  const [scenery, actors, bright] = [new Container(), new Container(), new Container()];
+  scenery.addChild(house.scenery);
+  actors.addChild(house.wiring, chewing, tvs.view, enemies.view, gloom, player.view);
+  bright.addChild(webs, effects.view, house.signs);
   const view = new Container();
-  view.addChild(backdrop.view, level);
+  view.addChild(backdrop.view, scenery, lighting.far, actors, lighting.near, lighting.halos, bright);
   const motion = createMotion();
   let time = 0;
   let nextCrumb = 0;
@@ -99,7 +117,29 @@ export function createHouseScene(state: HouseState): Scene {
   function leaveTrail() {
     if (time < nextFlake) return;
     nextFlake = time + TRAIL_SECONDS;
-    for (const { kind, x, y } of state.enemies) if (kind === 'spark') effects.burst(x, y, Math.random() < 0.5 ? 0xfff27a : 0x9ff0ff, 2, 170);
+    for (const { kind, x, y } of state.enemies) if (kind === 'spark') effects.sparks(x, y, Math.random() < 0.5 ? 0xfff27a : 0x9ff0ff, 2, 170);
+  }
+
+  /** Follows the current that runs through corridors which have just gone live, with sparks and dust where it arrives. */
+  function showCurrent(seconds: number) {
+    clock.update(state.corridors, seconds);
+    clock.ages.forEach((age, c) => {
+      if (age === null || age - seconds > PULSE_SECONDS) return;
+      const floor = corridorFloor(c);
+      const { sockets } = state.corridors[c]!;
+      for (const { x, side } of sockets) {
+        const isFull = (at: number) => branchFill(at, x, CABLE_H) === 1;
+        if (isFull(age) && !isFull(age - seconds)) effects.sparks(x, socketY(floor, side), HOT_PINK, 9, 330);
+      }
+      if (age < PULSE_SECONDS || age - seconds >= PULSE_SECONDS) return;
+      for (const x of MAINS_X) effects.sparks(x, floor - CABLE_H, CABLE_LIVE, 10, 300);
+      effects.sparks((MAINS_X[0] + MAINS_X[1]) / 2, floor - CABLE_H, HOT_PINK, 22, 420);
+      // The shock goes through the ceiling, and through the floor to the one below.
+      for (const { x, y, w, h } of state.layout.rooms) {
+        if (y + h === floor - CORRIDOR_H) effects.dust(x, x + w, y + h, PLASTER_DUST);
+        if (y === floor) effects.dust(x + SLAB_H, x + w - SLAB_H, y + SLAB_H, PLASTER_DUST);
+      }
+    });
   }
 
   return {
@@ -108,15 +148,14 @@ export function createHouseScene(state: HouseState): Scene {
     remember: () => motion.remember([state.player, ...state.enemies.filter((e) => e.mode !== 'away'), ...state.tvs]),
     react(event) {
       if (event.type === 'respawned') camera.snap(state.player.y);
+      if (event.type === 'socketConnected') player.connect(event.side);
       showEvent(effects, event, state);
     },
     update(alpha, seconds) {
       time += seconds;
       const shown = motion.at(state.player, alpha);
       camera.follow(shown.y, seconds);
-      level.y = -camera.y;
-      backdrop.scroll(camera.y);
-      house.update(state, seconds);
+      showCurrent(seconds);
       showChewing();
       tvs.update(state.tvs, motion, alpha, time);
       enemies.update(state.enemies, motion, alpha, time);
@@ -124,12 +163,23 @@ export function createHouseScene(state: HouseState): Scene {
       leaveTrail();
       const isDark = state.player.deathCause === 'battery';
       gloom.alpha = approach(gloom.alpha, isDark ? GLOOM : 0, (GLOOM * seconds) / GLOOM_SECONDS);
-      player.update(state, shown, state.wiring);
+      player.update(state, shown, seconds, state.wiring);
       // In a web he leans from side to side.
       if (webHolding(state)) player.view.rotation = 0.13 * shown.facing + 0.03 * Math.sin(time * 30);
       effects.update(seconds);
+      const ages = clock.ages;
+      const shake = shakeAt(Math.min(...ages.map((age) => age ?? Infinity)));
+      const seen = { x: -shake.x, y: camera.y - shake.y };
+      for (const layer of [scenery, actors, bright]) layer.position.set(-seen.x, -seen.y);
+      backdrop.scroll(camera.y, time);
+      const lights = roomLights(state, ages);
+      house.update(state, ages, lights, camera.y, time, seconds);
+      lighting.update(state, ages, lights, effects.flashes(), seen, gloom.alpha / GLOOM, time);
     },
-    destroy: () => view.destroy({ children: true }),
+    destroy() {
+      lighting.destroy();
+      view.destroy({ children: true });
+    },
   };
 }
 
@@ -140,7 +190,7 @@ function showEvent(effects: Effects, event: GameEvent, { player }: HouseState) {
   switch (event.type) {
     case 'electrocuted':
       effects.zap(event.x, event.y, (g) => drawSkeleton(g, event.kind, event.facing));
-      effects.burst(event.x, event.y - 20, 0xffffff, 22, 480);
+      effects.sparks(event.x, event.y - 20, 0xffffff, 22, 480);
       break;
     case 'socketLost':
       effects.burst(event.x, socketY(corridorFloor(event.corridor), event.side), AMBER, 16, 380);
@@ -160,7 +210,7 @@ function showEvent(effects: Effects, event: GameEvent, { player }: HouseState) {
     case 'died':
       if (event.cause === 'spark') {
         effects.zap(player.x, player.y, (g) => drawPlayerBones(g, player.facing), PLAYER_H / 2);
-        effects.burst(player.x, player.y - 40, 0xffffff, 26, 520);
+        effects.sparks(player.x, player.y - 40, 0xffffff, 26, 520);
       } else if (event.cause === 'battery') effects.popup(player.x, above, 'Battery empty', ALARM);
       else if (event.cause === 'spider') effects.burst(player.x, player.y - 40, VENOM, 26, 380);
       break;

@@ -13,7 +13,6 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "pixi-filters": "^6.1.5",
     "pixi.js": "^8.24.0"
   },
   "devDependencies": {

@@ -18,6 +18,9 @@ interface Particle {
   color: number;
   age: number;
   life: number;
+  gravity: number;
+  /** It glows, and has a halo. */
+  hot: boolean;
 }
 
 const random = (min: number, max: number) => min + Math.random() * (max - min);
@@ -26,23 +29,40 @@ const random = (min: number, max: number) => min + Math.random() * (max - min);
 export function createEffects() {
   const view = new Container();
   const zapLayer = new Container();
-  const particlePicture = new Graphics();
-  view.addChild(zapLayer, particlePicture);
+  const [dull, bright] = [new Graphics(), new Graphics()];
+  view.addChild(zapLayer, dull, bright);
+  const shine = new Container();
+  shine.addChild(new Graphics(bright.context));
   let particles: Particle[] = [];
   let popups: { text: Text; x: number; y: number; age: number }[] = [];
-  let zaps: { bolts: Graphics; body: Graphics; x: number; middle: number; age: number }[] = [];
+  let zaps: { bolts: Graphics; halo: Graphics; body: Graphics; x: number; middle: number; age: number }[] = [];
+
+  /** Particles that fly off from one point, mostly upwards. */
+  function scatter(x: number, y: number, color: number, count: number, speed: number, hot: boolean) {
+    for (let i = 0; i < count; i++) {
+      const angle = random(-Math.PI, 0);
+      const v = random(0.3, 1) * speed;
+      const [size, life] = [random(2.5, 5), random(0.3, 0.7)];
+      particles.push({ x, y, vx: v * Math.cos(angle), vy: v * Math.sin(angle), size, color, age: 0, life, gravity: GRAVITY, hot });
+    }
+  }
 
   return {
     view,
-    /** Sparks, crumbs or dust flying off from one point. */
-    burst(x: number, y: number, color: number, count: number, speed = 260) {
-      for (let i = 0; i < count; i++) {
-        const angle = random(-Math.PI, 0);
-        const v = random(0.3, 1) * speed;
-        const life = random(0.3, 0.7);
-        particles.push({ x, y, vx: v * Math.cos(angle), vy: v * Math.sin(angle), size: random(2.5, 5), color, age: 0, life });
+    /** What gives a halo. */
+    shine,
+    /** Crumbs or splashes flying off from one point. */
+    burst: (x: number, y: number, color: number, count: number, speed = 260) => scatter(x, y, color, count, speed, false),
+    /** The same with a halo. */
+    sparks: (x: number, y: number, color: number, count: number, speed = 260) => scatter(x, y, color, count, speed, true),
+    /** Dust that trickles from a ceiling between x1 and x2. */
+    dust(x1: number, x2: number, y: number, color: number) {
+      for (let x = x1; x < x2; x += random(8, 40)) {
+        particles.push({ x, y: y + random(0, 16), vx: random(-9, 9), vy: random(0, 60), size: random(1, 2.6), color, age: 0, life: random(0.6, 1.4), gravity: 110, hot: false });
       }
     },
+    /** Where lightning strikes now. */
+    flashes: () => zaps.map(({ x, middle, age }) => ({ x, y: middle, strength: 1 - age / ZAP_SECONDS })),
     /** Text that floats up from (x, y). */
     popup(x: number, y: number, content: string, color: number) {
       const text = createText({ fontSize: 34, fontWeight: 'bold', fill: color, stroke: { color: 0x120c1c, width: 6 } });
@@ -58,18 +78,21 @@ export function createEffects() {
       draw(body);
       body.position.set(x, y);
       const bolts = new Graphics();
+      const halo = new Graphics(bolts.context);
       zapLayer.addChild(bolts, body);
-      zaps.push({ bolts, body, x, middle: y - up, age: 0 });
+      shine.addChild(halo);
+      zaps.push({ bolts, halo, body, x, middle: y - up, age: 0 });
     },
     update(seconds: number) {
-      particlePicture.clear();
+      dull.clear();
+      bright.clear();
       for (const p of particles) {
         p.age += seconds;
-        p.vy += GRAVITY * seconds;
+        p.vy += p.gravity * seconds;
         p.x += p.vx * seconds;
         p.y += p.vy * seconds;
         const left = 1 - p.age / p.life;
-        if (left > 0) particlePicture.circle(p.x, p.y, p.size * (0.4 + 0.6 * left)).fill(p.color);
+        if (left > 0) (p.hot ? bright : dull).circle(p.x, p.y, p.size * (0.4 + 0.6 * left)).fill({ color: p.color, alpha: Math.min(1, 3 * left) });
       }
       particles = particles.filter((p) => p.age < p.life);
 
@@ -86,6 +109,7 @@ export function createEffects() {
         z.age += seconds;
         const left = 1 - z.age / ZAP_SECONDS;
         if (left <= 0) {
+          z.halo.destroy();
           z.bolts.destroy();
           z.body.destroy();
           continue;

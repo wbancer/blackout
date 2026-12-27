@@ -33,12 +33,45 @@ export function drawGlow(g: Graphics, x: number, y: number, radius: number, colo
   g.circle(x, y, radius).fill(fill);
 }
 
-/** Top-to-bottom gradient over the shape it fills. */
-export const verticalFade = (top: number, topAlpha: number, bottom: number, bottomAlpha: number): FillGradient =>
+const strips = new Map<string, FillGradient>();
+
+/** Soft light on both sides of a line that is upright or level. */
+export function drawStrip(g: Graphics, x1: number, y1: number, x2: number, y2: number, radius: number, color: number): void {
+  const level = y1 === y2;
+  const key = `${level} ${color}`;
+  let fill = strips.get(key);
+  if (!fill) {
+    const stops = [0, 0.06, 0.24, 0.62, 1, 0.62, 0.24, 0.06, 0];
+    fill = new FillGradient({
+      type: 'linear',
+      start: { x: 0, y: 0 },
+      end: level ? { x: 0, y: 1 } : { x: 1, y: 0 },
+      colorStops: stops.map((alpha, i) => ({ offset: i / (stops.length - 1), color: css(color, 0.55 * alpha) })),
+    });
+    strips.set(key, fill);
+  }
+  if (level) g.rect(Math.min(x1, x2), y1 - radius, Math.abs(x2 - x1), 2 * radius);
+  else g.rect(x1 - radius, Math.min(y1, y2), 2 * radius, Math.abs(y2 - y1));
+  g.fill(fill);
+}
+
+/** The same colour nearer to white (`change` up to 1) or to black (down to -1). */
+export function shade(color: number, change: number): number {
+  const goal = change > 0 ? 255 : 0;
+  const mix = (shift: number) => {
+    const value = (color >> shift) & 255;
+    return Math.round(value + (goal - value) * Math.abs(change)) << shift;
+  };
+  return mix(16) | mix(8) | mix(0);
+}
+
+/** Top-to-bottom gradient over the shape it fills or, with a `height`, from y = 0 to there whatever the shape. */
+export const verticalFade = (top: number, topAlpha: number, bottom: number, bottomAlpha: number, height?: number): FillGradient =>
   new FillGradient({
     type: 'linear',
+    textureSpace: height === undefined ? 'local' : 'global',
     start: { x: 0, y: 0 },
-    end: { x: 0, y: 1 },
+    end: { x: 0, y: height ?? 1 },
     colorStops: [
       { offset: 0, color: css(top, topAlpha) },
       { offset: 1, color: css(bottom, bottomAlpha) },
