@@ -159,6 +159,7 @@ describe('in the course of the game', () => {
     expect(charge).toBeCloseTo(5000, 0);
     press(state, { jump: true });
     expect(state.stage).toMatchObject({ kind: 'sewer', charge });
+    sewerOf(state).crocodiles = [];
     Object.assign(state.stage.player, { x: sewerOf(state).layout.goal.x });
     for (let i = 0; i < 3 * SIM_HZ && state.stage.kind === 'sewer'; i++) press(state, { up: true });
     expect(state.stage).toMatchObject({ kind: 'house', charge: FULL_CHARGE });

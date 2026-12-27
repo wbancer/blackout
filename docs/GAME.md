@@ -11,7 +11,7 @@ Details behind [SPEC.md](SPEC.md). [S] = from a source, [D] = design decision. E
   - The picture: his lamp is out, a house goes dark around him, and "Battery empty" rises over him and stands in the bar. [D]
 - A house pays 1000 points plus a tenth of the charge that is left, so at most 1999. [D]
 - "Battery low!" stands in the bar for 5 s. Only what is urgent, like a bat, comes before it. [D]
-- Measured in 20 whole games of the bot, left at the end of each job, median and lowest: 8277 and 8193 (job 1), 7066 and 6782 (2), 7375 and 7029 (4), 6676 and 5512 (5), 6910 and 6059 (7), 6323 and 5485 (8), 6360 and 5646 (10), 7325 and 6632 (12, without a sewer). Who needs more than about twice as long as someone who knows every way sees it get low.
+- Measured in 20 whole games of the bot, left at the end of each job, median and lowest: 8274 and 8144 (job 1), 7024 and 6673 (2), 7305 and 6707 (4), 6587 and 5809 (5), 6965 and 5772 (7), 6276 and 5497 (8), 6480 and 4957 (10), 7321 and 6590 (12, without a sewer). Who needs more than about twice as long as someone who knows every way sees it get low.
 
 ## Houses 8, 10 and 12
 | House | Shape | Enemies | Deaths of the bot, at most |
@@ -20,15 +20,15 @@ Details behind [SPEC.md](SPEC.md). [S] = from a source, [D] = design decision. E
 | 10 | 2 columns, 4 rows | rats, 3 spiders, bat, spark, few caterpillars | 3 |
 | 12 | 2 columns, 5 rows | all kinds, 4 spiders, bat, 2 sparks | 3.5 |
 
-- "Bot" is the one in `npm run difficulty`, which never dodges; for comparison, it dies 1.6 times in house 5 and 2.65 times in house 7. House 8 is a short rest after 7: at most as hard as that.
+- "Bot" is the one in `npm run difficulty` which never dodges (for the one that does, see [POLISH.md](POLISH.md)); for comparison, it dies 1.6 times in house 5 and 2.65 times in house 7. House 8 is a short rest after 7: at most as hard as that.
 - They get harder by their mix and size. Nothing gets faster, so what the player has learned about timing stays true. [D]
 - Measured, 20 runs each: house 8 2.4 deaths in 76 s, house 10 2.85 in 63 s, house 12 2.85 in 84 s. As 20 runs leave much to chance, the places were chosen with 300 runs: 2.6 (house 7), 2.1 (8), 2.45 (10) and 3.2 (12) deaths.
 - The second spark begins at the top of the left main, all else as for the first. [D]
 - All rules of `tests/houses.test.ts` hold for them, too. Rooms should not look like copies of earlier ones.
 
 ## Sewers to them
-- Crocodiles: 2 in the first sewer and one more in each later one, but at most 4 per building number of distance: 2, 3, 4, 5, 4, 7, 8. [D]
-- Measured: 0.9, 2.2 and 2.4 deaths per sewer (7 to 8, 8 to 10, 10 to 12), in 38, 66 and 67 s.
+- Crocodiles: 3 in the first sewer and one more in each later one, but at most 6 per building number of distance: 3, 4, 5, 6, 6, 8, 9. [D]
+- Measured: 1.5, 2.4 and 2.8 deaths per sewer (7 to 8, 8 to 10, 10 to 12), in 38, 66 and 67 s.
 
 ## Ending
 After house 12 there is no sewer. The game is won, and the ending is shown instead of the house. [S: there is an ending; its content is D]

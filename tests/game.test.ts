@@ -254,11 +254,12 @@ it.each([['sewer', finishHouse], ['new game', loseAllLives]] as const)('the pres
 });
 
 describe('the sewer between two houses', () => {
-  /** In the sewer under house 1, at the foot of the ladder to house 2. */
+  /** In the sewer under house 1, at the foot of the ladder to house 2, without crocodiles. */
   function underHouse2(): GameState {
     const state = createGame([house(1), house(2), house(4)], 7, 0, 'sewer');
-    const { player, layout } = sewerOf(state);
-    player.x = layout.goal.x;
+    const sewer = sewerOf(state);
+    sewer.crocodiles = [];
+    sewer.player.x = sewer.layout.goal.x;
     tap(state);
     return state;
   }
@@ -302,9 +303,9 @@ describe('the sewer between two houses', () => {
     expect(rafts).toEqual(HOUSES.slice(1).map((_, i) => i > 0));
   });
 
-  it('has two crocodiles at first and one more every time, but not too many for its length', () => {
+  it('has three crocodiles at first and one more every time, but not too many for its length', () => {
     const counts = HOUSES.slice(1).map((_, i) => sewerOf(createGame(HOUSES, 3, i, 'sewer')).crocodiles.length);
-    expect(counts).toEqual([2, 3, 4, 5, 4, 7, 8]);
+    expect(counts).toEqual([3, 4, 5, 6, 6, 8, 9]);
   });
 
   it('has bulbs, which are worth a life and 500 points', () => {

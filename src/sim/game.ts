@@ -13,8 +13,8 @@ export const GAME_OVER_LOCK = 0.7;
 export const ENDING_SECONDS = 6;
 
 /** In the first sewer. Each later one has one more, as far as there is room for them. */
-const FIRST_CROCODILES = 2;
-const CROCODILES_PER_NUMBER = 4;
+const FIRST_CROCODILES = 3;
+const CROCODILES_PER_NUMBER = 6;
 
 /** Points per event. For the exceptions see `pointsFor`. */
 const POINTS: Partial<Record<(HouseEvent | SewerEvent)['type'], number>> = {
