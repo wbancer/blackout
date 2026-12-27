@@ -10,7 +10,8 @@
     "test": "vitest run",
     "difficulty": "vitest run --config vitest.difficulty.ts",
     "typecheck": "tsc --noEmit",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "deploy": "npm run build && rsync -a --delete dist/ /srv/blackout/"
   },
   "dependencies": {
     "pixi.js": "^8.24.0"
