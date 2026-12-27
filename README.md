@@ -64,6 +64,7 @@ src/ui/       contents and behaviour of the menus
 tests/        unit tests and scripted players
 e2e/          browser tests
 docs/         the rules
+www/          leads www.blackoutgame.dev to the main address
 ```
 
 The rule that holds it together: `src/sim` never imports anything from outside it, which a test enforces.
