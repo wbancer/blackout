@@ -87,4 +87,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Do you remember the original and somethi
 
 [MIT](LICENSE). The built game contains PixiJS and a few small libraries; their licences are in `licenses.txt` next to it.
 
-This is a fan project. It has no connection to Synapse Software, Atari or whoever holds the rights to *Electrician*, and contains nothing from that game.
+This is a fan project. It has no connection to Synapse Software, Atari or whoever holds the rights to *Electrician*, and contains no code, graphics or sound from that game.
