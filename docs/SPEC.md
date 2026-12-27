@@ -1,4 +1,4 @@
-# Electrician HD: spec and build plan
+# Blackout: spec and build plan
 
 ## Context
 
@@ -6,7 +6,7 @@ You want to play something like *Electrician* (Synapse, Atari 8-bit, 1984) at Fu
 
 Your choices: **faithful 1984 rules with modern feel**, **crisp vector art with real lighting**, **browser game**.
 
-All art, sound and code will be original. Nothing is copied from the 1984 game. Intended for personal use; publishing it would need a different name.
+All art, sound and code will be original. Nothing is copied from the 1984 game. Intended for personal use. The name *Blackout* is not that of the original; before publishing, check that no other game holds it.
 
 Marks used below: **[S]** = from a source (Hardcore Gaming 101, Atarimania player notes, original screenshots). **[D]** = my design decision, because no source covers it. If you remember it differently, correct it.
 
@@ -75,7 +75,7 @@ Modern feel: variable jump height, short coyote time and jump buffering, snap to
 
 ### Look and sound
 - World is 1920×1080 units, drawn as geometry at the screen's native resolution, so 4K is really sharp and not upscaled. Other aspect ratios are letterboxed.
-- Keeps the original's identity: grey shell, magenta wiring, green ladders, one bold colour per lit room, brick title building with a neon sign.
+- Keeps the original's identity: grey shell, magenta wiring, green ladders, one bold colour per lit room, brick title building with a neon sign that reads BLACKOUT.
 - Additions: night skyline, dark rooms that flood with warm light, glowing cable, spark particles, headlamp cone with wall shadows, water reflections, small screen shake (can be turned off).
 - Sound is synthesised in code: footsteps, cable, connect, power-up swell, zaps, live-wire hum, sewer drips, and a short original title tune.
 
