@@ -125,7 +125,7 @@ In nine steps, each with failing tests first. The other documents belong to them
 
 - `npm test`, `npm run typecheck` and `npm run build` pass after every change.
 - Playwright starts the real game, plays with real keys, and fails on any console error, at 1920×1080 and at 3840×2160.
-- A scripted player finishes all 8 houses and sewers, which proves that the game can be completed (the original shipped with a bug that made it unbeatable).
+- A scripted player finishes all 8 houses and sewers, which proves that the way is always open (the original shipped with a bug that made it unbeatable). Another one, who dodges and makes mistakes, wins with the six lives of a real game.
 - The goal is 60 frames per second at 4K. `?fps` in the address shows how it does.
 
 ## Not included

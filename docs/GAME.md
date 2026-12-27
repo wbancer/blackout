@@ -39,4 +39,4 @@ After house 12 there is no sewer. The game is won, and the ending is shown inste
 - `?ending` in the address shows it at once; Space then starts a new game in house 1.
 
 ## Proof that the game can be won
-A scripted player goes through the whole game in one run, 8 houses and 7 sewers, from house 1 to 'won', for several seeds, with enemies. As it never dodges, the test gives it more lives; but its battery is the real one, and must never run out. `tests/whole-game.test.ts` does so with 8 seeds, and `npm run difficulty` measures 20 more.
+A scripted player goes through the whole game in one run, 8 houses and 7 sewers, from house 1 to 'won', for several seeds, with enemies. As it never dodges, the test gives it more lives; but its battery is the real one, and must never run out. `tests/whole-game.test.ts` does so with 8 seeds, and `npm run difficulty` measures 20 more. The test file also lets the careful player of [POLISH.md](POLISH.md), who reacts and errs like a person, win 5 games with the lives the game gives.
