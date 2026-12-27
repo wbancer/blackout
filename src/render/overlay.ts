@@ -2,6 +2,7 @@ import { Container, Graphics } from 'pixi.js';
 import { WORLD_H, WORLD_W } from '../sim/constants';
 import type { GameState } from '../sim/game';
 import { approach } from '../sim/player';
+import type { Words } from '../ui/words';
 import { createBlackout } from './blackout';
 import { ARRIVAL_SECONDS, overlayText } from './overlay-text';
 import { AMBER, CREAM, createText, LIVE_GREEN, verticalFade } from './paint';
@@ -59,7 +60,7 @@ export function createOverlay() {
   return {
     view,
     isOpaque: () => city !== null && city.view.alpha === 1,
-    update(state: GameState, passed: number) {
+    update(state: GameState, passed: number, keys: Words, isBest: boolean) {
       seconds += passed;
       if (state.stage !== place || state.status !== status) seconds = 0;
       [place, status] = [state.stage, state.status];
@@ -67,7 +68,7 @@ export function createOverlay() {
       veil.alpha = approach(veil.alpha, VEIL[status], passed / FADE_SECONDS);
       // Drawn even where nothing is seen of it, it would cost as much as when it is black.
       veil.visible = veil.alpha > 0;
-      const text = overlayText(state, seconds);
+      const text = overlayText(state, seconds, keys, isBest);
       words.visible = text !== null;
       if (!text) return;
       words.y = MIDDLE[status];

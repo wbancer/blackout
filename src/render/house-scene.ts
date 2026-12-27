@@ -19,7 +19,7 @@ import { createBackdrop } from './backdrop';
 import { createCamera } from './camera';
 import { drawChewing } from './corridor';
 import { createEffects, type Effects } from './effects';
-import { branchFill, createLiveClock, PULSE_SECONDS, shakeAt } from './going-live';
+import { branchFill, createLiveClock, PULSE_SECONDS, shakeAt, STILL } from './going-live';
 import { createHouseView } from './house';
 import { createHouseLighting } from './house-lighting';
 import { roomLights } from './house-lights';
@@ -64,8 +64,8 @@ function drawEnemy(g: Graphics, enemy: Readonly<Enemy>, time: number) {
 /** The city goes on so far behind the edges of the house, which shakes at times. */
 const SHAKE_ROOM = 9;
 
-/** Everything that belongs to one house: its picture, the city behind it, all that moves in it, the light, and the camera. */
-export function createHouseScene(state: HouseState, renderer: Renderer, quality: Quality): Scene {
+/** Everything that belongs to one house: its picture, the city behind it, all that moves in it, the light, and the camera. `shakes`: when a corridor goes live. */
+export function createHouseScene(state: HouseState, renderer: Renderer, quality: Quality, shakes: boolean): Scene {
   const { height } = state.layout;
   const backdrop = createBackdrop(height, { x1: HOUSE_LEFT + SHAKE_ROOM, x2: HOUSE_RIGHT - SHAKE_ROOM, top: ROOF_Y });
   const house = createHouseView(state, houseLook(state.def));
@@ -168,7 +168,7 @@ export function createHouseScene(state: HouseState, renderer: Renderer, quality:
       if (webHolding(state)) player.view.rotation = 0.13 * shown.facing + 0.03 * Math.sin(time * 30);
       effects.update(seconds);
       const ages = clock.ages;
-      const shake = shakeAt(Math.min(...ages.map((age) => age ?? Infinity)));
+      const shake = shakes ? shakeAt(Math.min(...ages.map((age) => age ?? Infinity))) : STILL;
       const seen = { x: -shake.x, y: camera.y - shake.y };
       for (const layer of [scenery, actors, bright]) layer.position.set(-seen.x, -seen.y);
       backdrop.scroll(camera.y, time);

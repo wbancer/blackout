@@ -24,7 +24,7 @@ export const branchFill = (seconds: number, x: number, length: number): number =
   clamp((pulseReach(seconds) - fromMain(x)) / length);
 
 /** Brightness of the lamps at certain times after the pulse: on, off, on, off, and slowly on for good. */
-const FLICKER = [[0, 0], [0.02, 0.8], [0.06, 0.7], [0.09, 0.1], [0.14, 0.1], [0.16, 0.9], [0.21, 0.8], [0.24, 0.2], [0.29, 0.2], [0.5, 1]] as const;
+export const FLICKER = [[0, 0], [0.02, 0.8], [0.06, 0.7], [0.09, 0.1], [0.14, 0.1], [0.16, 0.9], [0.21, 0.8], [0.24, 0.2], [0.29, 0.2], [0.5, 1]] as const;
 
 export function lampLevel(seconds: number): number {
   const t = seconds - PULSE_SECONDS;
@@ -58,11 +58,12 @@ export const applianceLevel = (seconds: number, order: number): number =>
 
 const SHAKE = 5;
 const SHAKE_SECONDS = 0.2;
+export const STILL = { x: 0, y: 0 };
 
 /** Offset of the whole picture, from the moment in which the pulse is through. */
 export function shakeAt(seconds: number): { x: number; y: number } {
   const t = (seconds - PULSE_SECONDS) / SHAKE_SECONDS;
-  if (t <= 0 || t >= 1) return { x: 0, y: 0 };
+  if (t <= 0 || t >= 1) return STILL;
   const size = SHAKE * (1 - t) ** 2;
   return { x: size * 0.6 * Math.sin(t * 19), y: size * 0.8 * Math.cos(t * 23) };
 }

@@ -25,3 +25,6 @@ export function createMotion() {
 }
 
 export type Motion = ReturnType<typeof createMotion>;
+
+/** Goes from 0 to 1 in so many seconds and begins again. */
+export const loop = (time: number, seconds: number) => (time / seconds) % 1;

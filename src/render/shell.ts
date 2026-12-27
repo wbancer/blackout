@@ -55,7 +55,7 @@ export function drawShell(g: Graphics, layout: HouseLayout, { corridors }: Pick<
 }
 
 /** A slab with joints and a dark lower edge. */
-function drawSlab(g: Graphics, x: number, y: number, w: number) {
+export function drawSlab(g: Graphics, x: number, y: number, w: number) {
   g.rect(x, y, w, SLAB_H).fill(CONCRETE);
   for (let at = Math.ceil(x / 130) * 130; at < x + w; at += 130) g.rect(at, y + 4, 1.8, SLAB_H - 8);
   g.fill(shade(CONCRETE, -0.2));
@@ -69,7 +69,8 @@ export function drawEdges(g: Graphics, { rooms, terrain }: HouseLayout): void {
   g.fill(shade(CONCRETE, 0.3));
 }
 
-function drawCorridorWall(g: Graphics, floor: number) {
+/** The wall of a corridor, all through the house. */
+export function drawCorridorWall(g: Graphics, floor: number) {
   const [left, w] = [HOUSE_LEFT, HOUSE_RIGHT - HOUSE_LEFT];
   g.rect(left, floor - CORRIDOR_H, w, CORRIDOR_H - DADO_H).fill(PLASTER);
   // It has been put on in fields, no two of quite the same grey.

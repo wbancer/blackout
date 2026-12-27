@@ -20,7 +20,7 @@ const LANTERN_GLOW = 230;
 const BULB_GLOW = 190;
 
 /** Light that gets weaker with the distance from the lamp, at the origin. */
-const fadingLight = (color: string, alphas: [number, number, number, number]) =>
+export const fadingLight = (color: string, alphas: [number, number, number, number]) =>
   new FillGradient({
     type: 'radial',
     textureSpace: 'global',
@@ -34,7 +34,8 @@ const fadingLight = (color: string, alphas: [number, number, number, number]) =>
 let inMap: FillGradient | undefined;
 let inAir: FillGradient | undefined;
 
-function drawCone(g: Graphics, light: Light, fill: FillGradient) {
+/** The cone of the headlamp. Its fill comes from `fadingLight`. */
+export function drawCone(g: Graphics, light: Light, fill: FillGradient) {
   g.clear();
   g.position.set(light.x, light.y);
   // A shorter cone still fades out towards its end.

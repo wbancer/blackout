@@ -1,6 +1,6 @@
 import { Container, FillGradient, Graphics, GraphicsContext } from 'pixi.js';
 import { createRng, int, range } from '../sim/rng';
-import { SEWER_H, SEWER_SLAB_H, STREET_Y, TIERS, tierFloor, type SewerLayout } from '../sim/sewer/layout';
+import { SEWER_H, SEWER_SLAB_H, STREET_Y, TIER_H, TIERS, tierFloor, type SewerLayout } from '../sim/sewer/layout';
 import { drawLadder } from './ladder';
 import { BRICK_H, BRICK_ROWS, CLEAR_H, HOLE } from './masonry';
 import { CABLE_LIVE, shade } from './paint';
@@ -14,7 +14,7 @@ const BRICK_W = 60;
 /** Colours of the masonry in full light, from the street down to the water: the deeper, the damper. */
 const MASONRY = [0x95796a, 0x8a7568, 0x7d7168, 0x6f6c68, 0x86684f];
 const STONE = 0x9893b0;
-const EDGE = shade(STONE, 0.5);
+export const EDGE = shade(STONE, 0.5);
 const LADDER = 0xa9b6dc;
 
 let bricks: GraphicsContext | undefined;
@@ -67,6 +67,12 @@ const placed = (context: GraphicsContext, y: number, tint = 0xffffff) => {
   return g;
 };
 
+/** Masonry of one tier, with the slab over it, as wide as a piece. */
+export function createTier(tier: number): Graphics[] {
+  const top = tierFloor(tier) - CLEAR_H;
+  return [placed(brickwork(), top, MASONRY[tier]), placed(slabwork(), top - SEWER_SLAB_H)];
+}
+
 /** One piece of the tunnels in level coordinates. */
 export interface Tunnel {
   /** Masonry. */
@@ -87,9 +93,8 @@ export function createTunnel(piece: number, { width, terrain: { ladders } }: Sew
   // The lowest one goes on below the water.
   back.addChild(placed(brickwork(), tierFloor(TIERS), MASONRY[TIERS]));
   for (let tier = 0; tier <= TIERS; tier++) {
-    const top = tierFloor(tier) - CLEAR_H;
-    back.addChild(placed(brickwork(), top, MASONRY[tier]), placed(slabwork(), top - SEWER_SLAB_H));
-    shine.rect(left, top - SEWER_SLAB_H + CABLE_IN_SLAB, PIECE_W, 3);
+    back.addChild(...createTier(tier));
+    shine.rect(left, tierFloor(tier) - TIER_H + CABLE_IN_SLAB, PIECE_W, 3);
   }
   shine.fill({ color: CABLE_LIVE, alpha: 0.34 });
   for (const fixture of plan) if (isHere(fixture)) drawFixture(fixtures, fixture);

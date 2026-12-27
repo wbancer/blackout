@@ -5,11 +5,15 @@ import type { GameState, Stage } from '../src/sim/game';
 import type { HouseState } from '../src/sim/house/step';
 import { COLUMN_W, tierFloor } from '../src/sim/sewer/layout';
 import type { SewerState } from '../src/sim/sewer/step';
+import type { Menu } from '../src/ui/menu';
 
 declare global {
   interface Window {
-    /** Exposed by the game in dev mode. Each test knows for itself whether it is in a house or in a sewer. */
-    __game: { state: Omit<GameState, 'stage'> & { stage: Omit<HouseState, 'kind'> & Omit<SewerState, 'kind'> & Pick<Stage, 'kind'> }; ticker: Ticker };
+    /**
+     * Exposed by the game in dev mode. Each test knows for itself whether it is in a house or in a sewer, and that there
+     * is no state while the title is shown.
+     */
+    __game: { state: Omit<GameState, 'stage'> & { stage: Omit<HouseState, 'kind'> & Omit<SewerState, 'kind'> & Pick<Stage, 'kind'> }; menu: Menu; ticker: Ticker };
   }
 }
 
@@ -91,14 +95,14 @@ export async function climbAndJumpIn(page: Page, onLadder?: () => Promise<unknow
 }
 
 /** Opens the game and returns the list that collects its errors. */
-export async function open(page: Page, path = '/'): Promise<string[]> {
+export async function open(page: Page, path = '/?house=1'): Promise<string[]> {
   const errors: string[] = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(path);
   // The page has loaded before the renderer is ready.
   await page.waitForFunction(() => window.__game);
-  // In the ending there is no player to wait for.
-  if ((await progress(page)).status === 'playing') await expect.poll(async () => (await player(page)).mode).toBe('ground');
+  // On the title and in the ending there is no player to wait for.
+  if (await page.evaluate(() => window.__game.state?.status === 'playing')) await expect.poll(async () => (await player(page)).mode).toBe('ground');
   return errors;
 }

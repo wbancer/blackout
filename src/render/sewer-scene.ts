@@ -49,7 +49,7 @@ const BOBS_WITHIN = 30;
 const WARM_LIGHT = 0xffcf8a;
 
 /** The part of the picture that never changes, of which only what is in view is drawn. */
-function createScenery(layout: SewerState['layout'], houses: readonly HouseDef[]) {
+export function createScenery(layout: SewerState['layout'], houses: readonly HouseDef[]) {
   const [fixtures, things] = [tunnelPlan(layout), streetPlan(layout)];
   const [backs, fronts, streets, solids, shining] = [new Container(), new Container(), new Container(), new Container(), new Container()];
   const parts: { views: Container[]; left: number; right: number }[] = [];

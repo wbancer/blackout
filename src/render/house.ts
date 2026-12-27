@@ -125,7 +125,8 @@ function createCorridorView(floor: number) {
   };
 }
 
-function drawHatch(g: Graphics, floor: number, open: boolean) {
+/** The way out of the house. */
+export function drawHatch(g: Graphics, floor: number, open: boolean) {
   const { x, halfW } = HATCH;
   const [left, w] = [x - halfW, 2 * halfW];
   g.clear();

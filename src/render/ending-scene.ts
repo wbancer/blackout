@@ -1,9 +1,7 @@
 import { Container, Graphics, RenderTexture, Sprite, type Renderer } from 'pixi.js';
 import { WORLD_H, WORLD_W } from '../sim/constants';
 import type { HouseDef } from '../sim/house/def';
-import { createPlayer, type Player } from '../sim/player';
-import { drawPlayer } from './actors/player';
-import { createPoser } from './actors/pose';
+import { createStandIn } from './actors/stand-in';
 import { createBackdrop } from './backdrop';
 import { createBloom } from './bloom';
 import { createEndingHouse } from './ending-house';
@@ -108,16 +106,15 @@ function createMan() {
   const view = new Container();
   view.position.set(MAN.x, MAN.y);
   view.scale.set(MAN.scale);
-  const [shadow, man] = [new Graphics().ellipse(0, 0, 24, 5).fill({ color: 0x05060c, alpha: 0.6 }), new Graphics()];
+  const shadow = new Graphics().ellipse(0, 0, 24, 5).fill({ color: 0x05060c, alpha: 0.6 });
+  const { view: man, show } = createStandIn();
   const image = new Graphics(man.context);
   image.alpha = 0.22;
   view.addChild(image, shadow, man);
-  const poser = createPoser();
   return {
     view,
     update(height: number, facing: -1 | 1, seconds: number) {
-      const player: Player = { ...createPlayer(0, -height / MAN.scale), mode: height > 0 ? 'air' : 'ground', vy: LEAP, facing };
-      drawPlayer(man, player, poser.update(player, seconds, false));
+      show({ y: -height / MAN.scale, mode: height > 0 ? 'air' : 'ground', vy: LEAP, facing }, seconds);
       image.position.set(man.x, -man.y);
       image.scale.set(man.scale.x, -0.8 * man.scale.y);
       // The higher he is, the smaller.

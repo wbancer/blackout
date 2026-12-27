@@ -5,6 +5,7 @@ import { corridorAt, CORRIDOR_H } from '../sim/house/layout';
 import { isExitOpen, type HouseState } from '../sim/house/step';
 import { webHolding } from '../sim/house/web';
 import { isBetweenMains } from '../sim/house/wiring';
+import type { Words } from '../ui/words';
 import { createLabel, LINES, PLACE_X } from './bar';
 import { reachableSocket } from './house';
 import { CREAM, LIVE_GREEN } from './paint';
@@ -33,11 +34,11 @@ function urgent(state: HouseState): string | null {
 }
 
 /** What the player needs to know right now. */
-function message(state: HouseState): string {
+function message(state: HouseState, words: Words): string {
   const { player, corridors, layout } = state;
   if (state.tvs.some((tv) => tv.mode === 'walking' || tv.mode === 'hopping')) return 'Catch the TV: extra life!';
   if (isExitOpen(state)) return 'All live! Go to the basement hatch';
-  if (player.mode === 'ladder') return 'Space + Left/Right: jump off the ladder';
+  if (player.mode === 'ladder') return words.ladder;
   const c = corridorAt(layout, player.y);
   if (c !== null && c < layout.rows && !isBetweenMains(player.x)) return 'Jump and hold Up: grab the ladder';
   const corridor = c === null || !isBetweenMains(player.x) ? undefined : corridors[c];
@@ -45,7 +46,7 @@ function message(state: HouseState): string {
   if (corridor.live) return 'This corridor is live';
   if (state.enemies.some((e) => e.mode === 'chewing')) return 'Vermin are chewing a connection!';
   const socket = reachableSocket(state);
-  if (socket) return socket.side === 'down' ? 'Hold Shift + Down: connect lamp' : 'Hold Shift + Up: connect appliance';
+  if (socket) return words.socket[socket.side];
   const { laid, sockets } = corridor;
   const cable = Math.floor((100 * laid.filter(Boolean).length) / laid.length);
   return `Cable ${cable}%   Sockets ${sockets.filter((s) => s.connected).length}/${sockets.length}`;
@@ -71,13 +72,12 @@ export function createHouseStatus() {
 
   return {
     view,
-    hints: 'Move: arrows    Jump: Space    Down: duck\nHold Shift/X: lay cable, + Up/Down: connect',
     /** Returns the message for the player. `news` can wait only for what is urgent. */
-    update(state: HouseState, seconds: number, news: string | null): string {
+    update(state: HouseState, seconds: number, news: string | null, words: Words): string {
       const { corridors, def } = state;
       number.text = `House ${def.number}`;
       live.text = `Live ${corridors.filter((c) => c.live).length}/${corridors.length}`;
-      return urgent(state) ?? news ?? enemyHint(state, seconds) ?? message(state);
+      return urgent(state) ?? news ?? enemyHint(state, seconds) ?? message(state, words);
     },
   };
 }

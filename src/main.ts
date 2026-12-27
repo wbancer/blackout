@@ -1,51 +1,132 @@
-import { HOUSES, startFrom } from './data/houses';
-import { attachKeyboard } from './input/keyboard';
-import { createLoop } from './loop';
+import { readAddress, startAt } from './address';
+import { createLibrary } from './audio/library';
+import { openOutput } from './audio/output';
+import { createSound } from './audio/sound';
+import { attachFullscreen } from './fullscreen';
+import { attachDevices } from './input/devices';
+import { onHotkey } from './input/hotkey';
+import { attachPointer } from './input/pointer';
+import { createMenus } from './menus';
+import { createPlay } from './play';
 import { createApp } from './render/app';
-import { createHud } from './render/hud';
-import { createScene } from './render/scene';
-import { createGame, stepGame, win } from './sim/game';
+import { createMutedSign } from './render/muted-sign';
+import { createTitleScene } from './render/title-scene';
+import { openSave } from './save';
+import { MENUS, type Action } from './ui/menu';
+import { WORDS } from './ui/words';
 
 const { app, world } = await createApp();
-const readInput = attachKeyboard(window);
+const address = readAddress(location.search);
+const save = openSave(() => localStorage);
+let settings = { ...save.data.settings, ...(address.quality && { quality: address.quality }) };
+const newSeed = () => address.seed ?? Date.now();
 
-window.addEventListener('keydown', (event) => {
-  if (event.code !== 'KeyF' || event.repeat) return;
-  const change = document.fullscreenElement
-    ? document.exitFullscreen()
-    : document.documentElement.requestFullscreen();
-  change.catch((error: unknown) => console.warn('Fullscreen unavailable', error));
+const library = createLibrary();
+const sound = createSound(() => openOutput(library), settings);
+/** Not every key counts for the browser: Esc does not. */
+const unlock = () => (navigator.userActivation?.hasBeenActive ?? true) && sound.unlock();
+// Before anything else reacts to them. A gamepad gives commands only.
+for (const type of ['keydown', 'pointerdown', 'click'] as const) window.addEventListener(type, unlock, true);
+const devices = attachDevices(window, {
+  command(command) {
+    unlock();
+    menus.command(command);
+  },
+  unplugged: () => menus.interrupt(),
 });
+const fullscreen = attachFullscreen(() => menus.interrupt());
+const play = createPlay(app.renderer, save, devices.read, sound.hear);
+play.use(settings);
+let title: ReturnType<typeof createTitleScene> | null = null;
 
-// `?seed=5` fixes all chance, `?ending` shows the ending at once, and `?quality=low` spares the graphics card.
-const address = new URLSearchParams(location.search);
-const seed = address.get('seed');
-const quality = address.get('quality') === 'low' ? 'low' : 'high';
-const state = createGame(HOUSES, seed === null ? Date.now() : Number(seed), ...startFrom(location.search));
-if (address.has('ending')) win(state);
-// Lets the browser tests read and set the state, and stop the time.
-if (import.meta.env.DEV) Object.assign(window, { __game: { state, ticker: app.ticker } });
-
-let scene = createScene(state, app.renderer, quality);
-const hud = createHud();
-world.addChild(scene.view, hud.view);
-
-const advance = createLoop(() => {
-  scene.remember();
-  for (const event of stepGame(state, readInput())) {
-    if (event.type === 'houseStarted' || event.type === 'sewerStarted' || event.type === 'won') {
-      scene.destroy();
-      scene = createScene(state, app.renderer, quality);
-      world.addChildAt(scene.view, world.getChildIndex(hud.view));
-    } else scene.react(event);
+function act(action: Action) {
+  switch (action.type) {
+    case 'play':
+      title?.destroy();
+      title = null;
+      return play.begin(startAt(action.index), newSeed());
+    case 'again':
+      return play.again(newSeed());
+    case 'quit':
+      play.leave();
+      return showTitle();
+    case 'fullscreen':
+      return fullscreen.toggle();
+    case 'set':
+      // What the address asks for is not saved.
+      settings = { ...settings, ...action.change };
+      save.change({ settings: { ...save.data.settings, ...action.change } });
+      sound.use(settings);
+      mutedSign.visible = settings.muted;
+      return play.use(settings);
   }
+}
+
+const menus = createMenus(address.start ? MENUS.none : MENUS.title, {
+  save,
+  facts: () => ({ settings, isFullscreen: fullscreen.isOn(), reached: save.data.reached }),
+  status: () => play.state?.status,
+  act,
+  tick: sound.tick,
+  turned(isOpen) {
+    devices.letGo();
+    pointer.show(false);
+    play.pause(isOpen);
+  },
 });
+const pointer = attachPointer(app.canvas, {
+  move(x, y) {
+    if (menus.menu.length === 0) return;
+    pointer.show(true);
+    menus.pointAt(x, y);
+  },
+  click: menus.click,
+});
+pointer.show(false);
+window.addEventListener('blur', menus.interrupt);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) menus.interrupt();
+  sound.hide(document.hidden);
+});
+onHotkey(window, 'KeyM', () => act({ type: 'set', change: { muted: !settings.muted } }));
+
+function showTitle() {
+  title = createTitleScene();
+  world.addChildAt(title.view, 0);
+}
+const mutedSign = createMutedSign();
+mutedSign.visible = settings.muted;
+world.addChild(play.view, menus.view, mutedSign);
+if (address.start) play.begin(address.start, newSeed());
+else showTitle();
+
+// Lets the browser tests read and set the state, and stop the time.
+if (import.meta.env.DEV) {
+  Object.assign(window, {
+    __game: {
+      get state() {
+        return play.state;
+      },
+      get menu() {
+        return menus.menu;
+      },
+      ticker: app.ticker,
+    },
+  });
+}
 
 app.ticker.add((ticker) => {
   const seconds = ticker.elapsedMS / 1000;
-  // First, because it may replace the scene.
-  const alpha = advance(seconds);
-  hud.update(state, seconds);
-  scene.view.visible = !hud.hidesLevel();
-  if (scene.view.visible) scene.update(alpha, seconds);
+  devices.update(seconds);
+  const device = devices.device();
+  if (title) {
+    // Hardly anything is seen of it behind How to play, which has enough to draw by itself.
+    title.view.visible = menus.menu.at(-1)?.screen !== 'help';
+    title.update(seconds);
+  }
+  const isPaused = menus.menu.length > 0;
+  if (!isPaused) play.update(seconds, WORDS[device]);
+  // Under the menus of the title there is no game that could stand still.
+  sound.update(play.state, isPaused && play.state !== null, seconds);
+  menus.update(device, seconds);
 });

@@ -69,7 +69,7 @@ Exact numbers, the last houses and the ending: [GAME.md](GAME.md).
 | Move / climb / duck | Arrows or WASD | D-pad / stick |
 | Jump | Space | A |
 | Wire (hold) | Shift or X | X / right trigger |
-| Pause / fullscreen / mute | Esc / F / M | Start |
+| Pause / fullscreen / mute | Esc or P / F / M | Start, -, - |
 
 Modern feel: variable jump height, short coyote time and jump buffering, snap to sockets and ladders.
 
@@ -83,6 +83,8 @@ Exact rules: [ART.md](ART.md).
 
 ### Menus
 Title, how-to-play, pause, settings (volume, shake, quality), game over, ending. High scores and settings are stored in the browser. You can start from any house already reached.
+
+Exact rules: [MENUS.md](MENUS.md), and for sound [SOUND.md](SOUND.md).
 
 ## Architecture
 

@@ -1,8 +1,8 @@
 import type { Container, Renderer } from 'pixi.js';
+import type { Settings } from '../save';
 import type { GameEvent, GameState } from '../sim/game';
 import { createEndingScene } from './ending-scene';
 import { createHouseScene } from './house-scene';
-import type { Quality } from './light-map';
 import { createSewerScene } from './sewer-scene';
 
 /** Picture of one stage or of the ending, with everything that belongs to it. It keeps the state that it was made for. */
@@ -19,7 +19,7 @@ export interface Scene {
 }
 
 /** Picture of where the game is now. */
-export function createScene({ status, stage, houses }: GameState, renderer: Renderer, quality: Quality): Scene {
+export function createScene({ status, stage, houses }: GameState, renderer: Renderer, { quality, shake }: Settings): Scene {
   if (status === 'won') return createEndingScene(houses, renderer, quality);
-  return stage.kind === 'house' ? createHouseScene(stage, renderer, quality) : createSewerScene(stage, houses, renderer, quality);
+  return stage.kind === 'house' ? createHouseScene(stage, renderer, quality, shake) : createSewerScene(stage, houses, renderer, quality);
 }

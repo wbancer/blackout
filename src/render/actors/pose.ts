@@ -134,7 +134,7 @@ function idle(time: number, seconds: number): Pose {
 }
 
 /** Units walked in a full cycle of both legs, and how far a foot goes back while it is on the floor. */
-const CYCLE = 96;
+export const CYCLE = 96;
 const STANCE = 26;
 const STANCE_FROM = 12;
 
@@ -192,9 +192,9 @@ const FALLING: Pose = {
 const fly = (vy: number): Pose => mix(RISING, FALLING, smooth((vy + 200) / 400));
 
 /** Units climbed in a full cycle, and the part of it in which a hand or a foot holds on. */
-const RUNGS = 48;
+export const RUNGS = 48;
 const HAND_HOLDS = 0.6;
-const FOOT_HOLDS = 0.42;
+export const FOOT_HOLDS = 0.42;
 
 /** Height of something that holds on to the ladder and goes down past him, and then up again to the next rung. */
 function holding(cycles: number, top: number, holds: number): number {

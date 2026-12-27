@@ -57,7 +57,8 @@ function message(state: SewerState): string {
   return `Find house ${number}`;
 }
 
-function drawKey(g: Graphics) {
+/** The key to the next house, seen from its left end. */
+export function drawKey(g: Graphics) {
   g.circle(9, 0, 8).stroke({ width: 5, color: AMBER });
   g.rect(16, -2.5, 23, 5).rect(28, 0, 4, 9).rect(35, 0, 4, 11).fill(AMBER);
 }
@@ -89,7 +90,6 @@ export function createSewerStatus() {
 
   return {
     view,
-    hints: 'Move: arrows    Jump: Space    Down: duck\nUp/Down at a ladder: climb',
     /** Returns the message for the player. `news` can wait only for what is urgent. */
     update(state: SewerState, seconds: number, news: string | null): string {
       key.text = String(state.layout.goal.number);

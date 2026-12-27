@@ -2,6 +2,7 @@ import { Container, Graphics } from 'pixi.js';
 import { isNews, LOW_CHARGE } from '../sim/battery';
 import { WORLD_W } from '../sim/constants';
 import type { GameState, Stage } from '../sim/game';
+import type { Words } from '../ui/words';
 import { drawHead } from './actors/player';
 import { BAR_H, createLabel } from './bar';
 import { createHouseStatus } from './house-status';
@@ -77,9 +78,12 @@ export function createHud() {
 
   return {
     view,
+    /** Leaves only the bar, for the words of a menu. */
+    showOverlay: (isShown: boolean) => void (overlay.view.visible = isShown),
     /** Whether nothing of the level is to be seen. */
     hidesLevel: () => overlay.isOpaque(),
-    update(state: GameState, seconds: number) {
+    /** `words`: for the device in use. `isBest`: no score was ever higher. */
+    update(state: GameState, seconds: number, words: Words, isBest: boolean) {
       const { stage } = state;
       // Nothing of that matters any more in the ending.
       items.visible = state.status !== 'won';
@@ -90,9 +94,9 @@ export function createHud() {
       houseStatus.view.visible = stage.kind === 'house';
       sewerStatus.view.visible = stage.kind === 'sewer';
       const news = batteryNews(stage);
-      hints.text = stage.kind === 'house' ? houseStatus.hints : sewerStatus.hints;
-      status.text = stage.kind === 'house' ? houseStatus.update(stage, seconds, news) : sewerStatus.update(stage, seconds, news);
-      overlay.update(state, seconds);
+      hints.text = words[stage.kind];
+      status.text = stage.kind === 'house' ? houseStatus.update(stage, seconds, news, words) : sewerStatus.update(stage, seconds, news);
+      overlay.update(state, seconds, words, isBest);
     },
   };
 }
