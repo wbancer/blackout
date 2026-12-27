@@ -1,10 +1,9 @@
 import { Graphics } from 'pixi.js';
 import { PLAYER_H, type Player } from '../../sim/player';
 import { CABLE } from '../paint';
-import { drawCrossedEye } from './parts';
+import { drawCrossedEye, inked, LINE, OUTLINE, outline } from './parts';
 import { ARM, bend, BOOT, HANDS, HEAD_TOP, LEG, shoulderOf, type Figure, type Foot, type Point, type Pose } from './pose';
 
-const OUTLINE = 0x15111f;
 const OVERALLS = 0x2f6fe0;
 const OVERALLS_LIGHT = 0x6a9df5;
 const OVERALLS_DARK = 0x1f4da6;
@@ -27,20 +26,8 @@ const GLOVES = 0xe0a65a;
 const GLOVES_DARK = 0xb57f3e;
 const STEEL = 0xc3ccdb;
 
-/** Of the dark line around him, on each side. */
-const LINE = 2.4;
-const outline = { width: 2 * LINE, color: OUTLINE, join: 'round', cap: 'round' } as const;
-
 /** Units carried per radian of swinging. */
 const SWAY = 45;
-
-/** Fills what `shape` draws, with the dark line around it. */
-function inked(g: Graphics, shape: () => void, color: number) {
-  shape();
-  g.stroke(outline);
-  shape();
-  g.fill(color);
-}
 
 /** A hard hat, seen from the side; `top` is its top. `look`: which way he looks, and how far his head is turned that way. */
 export function drawCap(g: Graphics, top: number, look = 1): void {

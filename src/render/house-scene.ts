@@ -26,7 +26,7 @@ import { roomLights } from './house-lights';
 import { houseLook } from './house-look';
 import type { Quality } from './light-map';
 import { createMotion } from './motion';
-import { ALARM, AMBER, CABLE_LIVE, CREAM, LIVE_GREEN } from './paint';
+import { ALARM, AMBER, CABLE_LIVE, CREAM } from './paint';
 import { createPlayerView } from './player-view';
 import type { Scene } from './scene';
 import { ROOF_Y } from './shell';
@@ -184,8 +184,8 @@ export function createHouseScene(state: HouseState, renderer: Renderer, quality:
 }
 
 function showEvent(effects: Effects, event: GameEvent, { player }: HouseState) {
-  // Points without a place of their own rise from the player.
-  const at = 'y' in event ? event : player;
+  // Points without a place of their own rise from the player, and so do those for a catch, to leave his head free.
+  const at = 'y' in event && event.type !== 'tvCaught' ? event : player;
   const above = at.y - PLAYER_H - 20;
   switch (event.type) {
     case 'electrocuted':
@@ -196,10 +196,11 @@ function showEvent(effects: Effects, event: GameEvent, { player }: HouseState) {
       effects.burst(event.x, socketY(corridorFloor(event.corridor), event.side), AMBER, 16, 380);
       break;
     case 'stomped':
-      effects.burst(event.x, event.y - 20, CREAM, 8);
+      effects.hit(event.x, event.y - 14, CREAM);
       break;
     case 'kicked':
-      effects.burst(event.x, event.y - 15, CREAM, 14, 380);
+      effects.hit(event.x, event.y - 15, CREAM);
+      effects.burst(event.x, event.y - 15, CREAM, 6, 380);
       break;
     case 'grabbed':
       effects.burst(event.x, event.y - PLAYER_H, 0xc9a4f5, 14, 320);
@@ -208,6 +209,7 @@ function showEvent(effects: Effects, event: GameEvent, { player }: HouseState) {
       effects.burst(event.x, event.y - 25, 0xffffff, 18, 320);
       break;
     case 'died':
+      effects.loseLife(player.x, player.y - PLAYER_H / 2);
       if (event.cause === 'spark') {
         effects.zap(player.x, player.y, (g) => drawPlayerBones(g, player.facing), PLAYER_H / 2);
         effects.sparks(player.x, player.y - 40, 0xffffff, 26, 520);
@@ -221,8 +223,7 @@ function showEvent(effects: Effects, event: GameEvent, { player }: HouseState) {
       effects.burst(event.x, event.y + 20, 0x8fe3ff, 14, 320);
       break;
     case 'tvCaught':
-      effects.burst(event.x, event.y - 50, 0xffe066, 26, 480);
-      effects.popup(event.x, above, '+1 life', LIVE_GREEN);
+      effects.winLife(at.x, above + 25);
       break;
   }
   const points = pointsFor(event);

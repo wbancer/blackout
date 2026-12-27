@@ -1,141 +1,150 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, type FillGradient } from 'pixi.js';
 import { WORLD_W } from '../sim/constants';
-import { chance, createRng, int, pick, range } from '../sim/rng';
-import { SEWER_SLAB_H, STREET_Y, tierFloor, type StreetHouse } from '../sim/sewer/layout';
-import { AMBER, CREAM, createText, drawGlow, LIVE_GREEN, verticalFade } from './paint';
+import { chance, createRng, int, range, type Rng } from '../sim/rng';
+import { STREET_Y } from '../sim/sewer/layout';
+import { drawGlow, shade, verticalFade } from './paint';
 import { PIECE_W } from './sewer';
+import type { StreetThing } from './street-plan';
 
 /** Sky above the level, seen when the camera is at its highest. */
 const SKY_TOP = -110;
-const PARALLAX = 0.3;
-const LEAVES = [0x1f5a37, 0x2a7043, 0x174a30];
-const TRUNK = 0x5b3a26;
-const BRICK = 0x7c3b33;
-const WARM = 0xffd27a;
-const HOUSE_H = 158;
-const LOCK_X = -38;
-const HOUSE_LEFT = -58;
-const HOUSE_W = 296;
+/** Two rows of houses, the nearer one faster. */
+const TOWN = [
+  { parallax: 0.16, color: 0x222a5a, window: 0x5a64a0, minH: 60, maxH: 142 },
+  { parallax: 0.3, color: 0x131a42, window: 0xc79a55, minH: 30, maxH: 92 },
+];
+const HAZE = 0x4a4488;
+const LEAVES = 0x1f4a3a;
+const TRUNK = 0x3a2b2c;
+const IRON = 0x343a4c;
+const PAVEMENT = 0x4d5468;
+const LAMPLIGHT = 0xffd28a;
+const GRASS = 0x23523c;
+/** Where the light comes from: beside the post, and high up. */
+const LAMP_ARM = 26;
+/** Trees within this distance of a lamp have light on that side. */
+const LAMP_REACH = 190;
 
-/** Night sky with stars and a distant town, which follows the camera at its own pace. */
+let nightSky: FillGradient | undefined;
+let haze: FillGradient | undefined;
+let coneOfLamp: FillGradient | undefined;
+
+/** Night sky with stars and a distant town, whose houses follow the camera at their own pace. */
 export function createSky(levelWidth: number) {
   const view = new Container();
   const rng = createRng(77);
-  const sky = new Graphics().rect(0, SKY_TOP, WORLD_W, STREET_Y - SKY_TOP).fill(verticalFade(0x0a1030, 1, 0x39418a, 1));
-  for (let i = 0; i < 90; i++) sky.circle(range(rng, 0, WORLD_W), range(rng, SKY_TOP, 130), range(rng, 0.8, 2.1));
-  sky.fill({ color: 0xe8ecff, alpha: 0.8 });
-  sky.circle(1560, 44, 30).fill(0xf6efd6).circle(1549, 36, 6).circle(1570, 55, 8).fill(0xdfd6b8);
-  const town = new Graphics();
-  for (let x = 0; x < WORLD_W + levelWidth * PARALLAX; ) {
-    const w = int(rng, 50, 110);
-    const top = STREET_Y - int(rng, 40, 105);
-    town.rect(x, top, w, STREET_Y - top).fill(0x1c2350);
-    for (let wx = x + 10; wx < x + w - 12; wx += 18) if (chance(rng, 0.4)) town.rect(wx, top + int(rng, 8, 40), 7, 9);
-    town.fill({ color: 0xffc766, alpha: 0.5 });
-    x += w;
-  }
-  view.addChild(sky, town);
-  return { view, scroll: (cameraX: number) => void (town.x = -cameraX * PARALLAX) };
+  nightSky ??= verticalFade(0x0a1030, 1, 0x3d3b80, 1);
+  haze ??= verticalFade(HAZE, 0, HAZE, 0.4);
+  const sky = new Graphics().rect(0, SKY_TOP, WORLD_W, STREET_Y - SKY_TOP).fill(nightSky);
+  for (let i = 0; i < 90; i++) sky.circle(range(rng, 0, WORLD_W), range(rng, SKY_TOP, 110), range(rng, 0.8, 2));
+  sky.fill({ color: 0xdfe6ff, alpha: 0.7 });
+  drawGlow(sky, 1560, 44, 120, 0x8f9fe8);
+  sky.circle(1560, 44, 30).fill(0xf3ecd0).circle(1549, 36, 6).circle(1570, 55, 8).fill(0xdcd3b2);
+  view.addChild(sky);
+  const rows = TOWN.map((row) => {
+    const g = new Graphics();
+    for (let x = 0; x < WORLD_W + levelWidth * row.parallax; ) x += drawTownHouse(g, x, row, rng);
+    view.addChild(g);
+    return { g, parallax: row.parallax };
+  });
+  view.addChild(new Graphics().rect(0, STREET_Y - 90, WORLD_W, 90).fill(haze));
+  return { view, scroll: (cameraX: number) => rows.forEach(({ g, parallax }) => void (g.x = -cameraX * parallax)) };
 }
 
-/** Grass, trees and lamps between the houses. */
-export function createStreet(piece: number, houses: readonly StreetHouse[]): Graphics {
-  const rng = createRng(100 * houses.at(-1)!.number + 50 + piece);
+/** Returns its width. */
+function drawTownHouse(g: Graphics, x: number, { color, window, minH, maxH }: (typeof TOWN)[number], rng: Rng): number {
+  const w = int(rng, 46, 104);
+  const top = STREET_Y - int(rng, minH, maxH);
+  g.rect(x, top, w, STREET_Y - top).fill(color).rect(x + w - 3, top, 3, STREET_Y - top).fill(shade(color, 0.1));
+  if (chance(rng, 0.25)) g.poly([x, top, x + w / 2, top - 18, x + w, top]).fill(color);
+  let count = 0;
+  for (let wx = x + 9; wx < x + w - 12; wx += 16) {
+    for (let y = top + 9; y < STREET_Y - 12; y += 18) {
+      if (!chance(rng, 0.16)) continue;
+      g.rect(wx, y, 6, 8);
+      count++;
+    }
+  }
+  if (count > 0) g.fill({ color: window, alpha: 0.7 });
+  return w;
+}
+
+/** Pavement, trees and lamps of one piece of the street. What shines goes to `shine`. */
+export function createStreet(piece: number, things: readonly StreetThing[], shine: Graphics): Graphics {
   const g = new Graphics();
   const left = piece * PIECE_W;
   g.x = left;
-  const isFree = (x: number, w: number) => houses.every((h) => left + x + w < h.x + HOUSE_LEFT - 12 || left + x - w > h.x + HOUSE_LEFT + HOUSE_W + 12);
-  for (let x = range(rng, 60, 120); x < PIECE_W - 40; x += range(rng, 130, 230)) {
-    const kind = int(rng, 0, 5);
-    if (!isFree(x, 60)) continue;
-    if (kind <= 2) {
-      const h = range(rng, 58, 86);
-      const crown = STREET_Y - h - 26;
-      g.poly([x - 7, STREET_Y, x - 5, crown, x + 5, crown, x + 8, STREET_Y]).fill(TRUNK);
-      for (const [dx, dy, r] of [[-30, 8, 28], [30, 8, 28], [0, -14, 36], [-14, 12, 28], [16, 14, 28]] as const) {
-        g.circle(x + dx, crown + dy, r).fill(pick(rng, LEAVES));
-      }
-      g.circle(x - 10, crown - 24, 14).circle(x + 22, crown - 4, 11).fill({ color: 0x4f9a55, alpha: 0.45 });
-    } else if (kind === 3) {
-      const top = STREET_Y - 118;
-      drawGlow(g, x + 26, top + 12, 95, WARM);
-      g.rect(x - 3, top, 6, 118).fill(0x343a4c).rect(x - 8, STREET_Y - 10, 16, 10).fill(0x343a4c);
-      g.moveTo(x, top + 2).lineTo(x + 26, top + 2).stroke({ width: 5, color: 0x343a4c });
-      g.poly([x + 14, top + 12, x + 38, top + 12, x + 33, top + 2, x + 19, top + 2]).fill(0x343a4c).ellipse(x + 26, top + 13, 10, 4).fill(0xfff3cf);
-    } else {
-      for (let i = 0; i < 3; i++) {
-        const fx = x + i * 22 - 22;
-        g.moveTo(fx, STREET_Y).lineTo(fx, STREET_Y - 24).stroke({ width: 3, color: 0x3d8a4a });
-        g.circle(fx, STREET_Y - 28, 7).fill(pick(rng, [0xd64545, 0xe8c14a, 0xc56ad6])).circle(fx, STREET_Y - 28, 2.5).fill(CREAM);
-      }
+  const lamps = things.filter((t) => t.kind === 'lamp').map((t) => t.x + LAMP_ARM - left);
+  /** Which side of a thing is lit by a lamp, and how much. */
+  const lightOn = (x: number) => {
+    const dx = lamps.map((lamp) => lamp - x).reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a), Infinity);
+    return { side: Math.sign(dx) as -1 | 1, strength: Math.max(0, 1 - Math.abs(dx) / LAMP_REACH) };
+  };
+  for (const x of lamps) if (x >= LAMP_ARM && x < PIECE_W + LAMP_ARM) drawLampLight(g, x);
+  for (const thing of things) {
+    const x = thing.x - left;
+    if (x < 0 || x >= PIECE_W) continue;
+    if (thing.kind === 'lamp') drawLamp(g, shine, x);
+    else DRAW[thing.kind](g, x, thing.h, lightOn(x));
+  }
+  g.rect(0, STREET_Y - 6, PIECE_W, 10).fill(PAVEMENT).rect(0, STREET_Y - 6, PIECE_W, 2.4).fill(shade(PAVEMENT, 0.4));
+  for (let x = 40; x < PIECE_W; x += 80) g.rect(x, STREET_Y - 3.6, 1.8, 7.6);
+  g.fill(shade(PAVEMENT, -0.35));
+  // Its light lies on the pavement.
+  for (const x of lamps) {
+    for (const [half, alpha] of [[130, 0.16], [86, 0.22], [44, 0.3]] as const) {
+      const [from, to] = [Math.max(0, x - half), Math.min(PIECE_W, x + half)];
+      if (to > from) g.rect(from, STREET_Y - 6, to - from, 10).fill({ color: LAMPLIGHT, alpha });
     }
   }
-  g.rect(0, STREET_Y - 5, PIECE_W, 9).fill(0x2f7d3f);
-  for (let x = 4; x < PIECE_W; x += 12) g.poly([x, STREET_Y - 4, x + 3, STREET_Y - range(rng, 8, 15), x + 6, STREET_Y - 4]);
-  g.fill(0x3d9a4c);
   return g;
 }
 
-/** A house with its number, its ladder's hatch, and either a light on or a lock on it. The origin is above the ladder. */
-export function createStreetHouse({ number, x }: StreetHouse, open: boolean): Container {
-  const view = new Container();
-  view.x = x;
-  const g = new Graphics();
-  const top = STREET_Y - HOUSE_H;
-  const right = HOUSE_LEFT + HOUSE_W;
-  if (open) drawGlow(g, HOUSE_LEFT + HOUSE_W / 2, STREET_Y - 70, 260, WARM);
-  g.rect(HOUSE_LEFT + 226, top - 34, 26, 36).fill(0x5e2c28).rect(HOUSE_LEFT + 222, top - 38, 34, 7).fill(0x9a8f96);
-  g.rect(HOUSE_LEFT, top, HOUSE_W, HOUSE_H).fill(open ? 0x9c4a3c : BRICK);
-  for (let y = top + 12, row = 0; y < STREET_Y; y += 11, row++) {
-    g.moveTo(HOUSE_LEFT, y).lineTo(right, y);
-    for (let bx = HOUSE_LEFT + (row % 2 === 0 ? 14 : 28); bx < right; bx += 28) g.moveTo(bx, y).lineTo(bx, Math.min(STREET_Y, y + 11));
-  }
-  g.stroke({ width: 1.5, color: 0x000000, alpha: 0.22 });
-  g.rect(HOUSE_LEFT - 8, top - 6, HOUSE_W + 16, 12).fill(0xb9aeb2).rect(HOUSE_LEFT - 8, top + 3, HOUSE_W + 16, 3).fill(0x7d747c);
-
-  // The door stands over the ladder.
-  g.rect(-34, STREET_Y - 104, 68, 104).fill(0xc9bcae);
-  g.rect(-27, STREET_Y - 97, 54, 97).fill(open ? 0xffe2a0 : 0x1f5c3b);
-  if (open) {
-    g.poly([-27, STREET_Y - 97, -50, STREET_Y - 90, -50, STREET_Y + 2, -27, STREET_Y]).fill(0x2f9a5c);
-    g.circle(-45, STREET_Y - 44, 3).fill(WARM);
-  } else {
-    g.rect(-20, STREET_Y - 90, 40, 36).rect(-20, STREET_Y - 46, 40, 38).fill(0x17492f).circle(19, STREET_Y - 48, 3.5).fill(0xc9a64a);
-  }
-  for (const wx of [56, 188]) {
-    for (const wy of [top + 20, top + 88]) {
-      g.rect(wx - 4, wy - 4, 38, 48).fill(0xc9bcae).rect(wx, wy, 30, 40).fill(open ? 0xffd77e : 0x1b2140);
-      g.moveTo(wx + 15, wy).lineTo(wx + 15, wy + 40).moveTo(wx, wy + 18).lineTo(wx + 30, wy + 18).stroke({ width: 3, color: 0xc9bcae });
-    }
-  }
-  view.addChild(g, createSign(number, 137, STREET_Y - 80, 68, open));
-
-  // The hatch below, and the sign for those who come from there.
-  const y = STREET_Y;
-  if (open) {
-    g.rect(-30, y, 60, SEWER_SLAB_H).fill(0xffe9b0);
-  } else {
-    g.rect(-50, y - 1, 84, SEWER_SLAB_H + 12).fill(0x2a2f3b);
-    for (let bx = -43; bx <= 27; bx += 14) g.moveTo(bx, y).lineTo(bx, y + SEWER_SLAB_H + 10);
-    g.moveTo(-50, y + 6).lineTo(34, y + 6).moveTo(-50, y + 23).lineTo(34, y + 23).stroke({ width: 5, color: 0xaab3c2 });
-    // The padlock hangs beside the ladder, where he does not hide it.
-    g.arc(LOCK_X, y + 28, 9, Math.PI, 0).stroke({ width: 4.5, color: 0xd5dbe6 });
-    g.roundRect(LOCK_X - 15, y + 27, 30, 24, 4).fill(AMBER).circle(LOCK_X, y + 37, 3.5).rect(LOCK_X - 1.5, y + 38, 3, 7).fill(0x3a2408);
-  }
-  view.addChild(createSign(number, 66, tierFloor(0) - 112, 46, open));
-  return view;
+function drawLampLight(g: Graphics, x: number) {
+  const top = STREET_Y - 104;
+  drawGlow(g, x, top, 84, LAMPLIGHT);
+  coneOfLamp ??= verticalFade(LAMPLIGHT, 0.34, LAMPLIGHT, 0.05);
+  g.poly([x - 8, top, x + 8, top, x + 96, STREET_Y - 4, x - 96, STREET_Y - 4]).fill(coneOfLamp);
 }
 
-/** Enamel plate with a building number. */
-export function createSign(number: number, x: number, y: number, size: number, open: boolean): Container {
-  const view = new Container();
-  view.position.set(x, y);
-  const [w, fontSize] = number > 9 ? [size * 1.35, size * 0.66] : [size * 1.2, size * 0.74];
-  const plate = new Graphics().roundRect(-w / 2, -size / 2, w, size, 7).fill(open ? 0x14603a : 0x23366e);
-  plate.roundRect(-w / 2 + 3, -size / 2 + 3, w - 6, size - 6, 5).stroke({ width: 2.5, color: open ? LIVE_GREEN : CREAM });
-  const text = createText({ fontSize, fontWeight: 'bold', fill: 0xffffff });
-  text.text = String(number);
-  text.anchor.set(0.5);
-  view.addChild(plate, text);
-  return view;
+function drawLamp(g: Graphics, shine: Graphics, x: number) {
+  const top = STREET_Y - 118;
+  g.rect(x - 3, top + 2, 6, 114).fill(IRON).rect(x + 1, top + 2, 2, 114).fill(shade(IRON, 0.4)).rect(x - 8, STREET_Y - 14, 16, 9).fill(IRON);
+  g.moveTo(x, top + 3).quadraticCurveTo(x + LAMP_ARM / 2, top - 6, x + LAMP_ARM, top + 2).stroke({ width: 4.5, color: IRON });
+  g.poly([x + LAMP_ARM - 13, top + 12, x + LAMP_ARM + 13, top + 12, x + LAMP_ARM + 8, top + 1, x + LAMP_ARM - 8, top + 1]).fill(shade(IRON, 0.15));
+  g.ellipse(x + LAMP_ARM, top + 13, 11, 4.5).fill(0xfff3cf);
+  shine.ellipse(g.x + x + LAMP_ARM, top + 13, 13, 7).fill(LAMPLIGHT);
+}
+
+interface Shine {
+  side: -1 | 1;
+  strength: number;
+}
+
+const DRAW: Record<Exclude<StreetThing['kind'], 'lamp'>, (g: Graphics, x: number, h: number, light: Shine) => void> = {
+  tree(g, x, h, light) {
+    const crown = STREET_Y - h - 22;
+    g.poly([x - 6, STREET_Y, x - 4, crown, x + 4, crown, x + 7, STREET_Y]).fill(TRUNK);
+    if (light.strength > 0) g.rect(x + (light.side > 0 ? 3 : -5), crown + 20, 2.4, h).fill({ color: LAMPLIGHT, alpha: 0.5 * light.strength });
+    drawLeaves(g, [[-28, 8, 25], [28, 8, 25], [0, -14, 33], [-13, 14, 24], [15, 14, 24]], x, crown, light);
+  },
+  bush(g, x, _, light) {
+    drawLeaves(g, [[-22, -8, 15], [20, -7, 14], [0, -13, 19]], x, STREET_Y - 4, light);
+  },
+  bench(g, x, _, light) {
+    for (const dx of [-30, 30]) g.rect(x + dx - 2, STREET_Y - 22, 4, 17);
+    g.fill(IRON).rect(x - 40, STREET_Y - 24, 80, 5).rect(x - 40, STREET_Y - 40, 80, 5).rect(x - 40, STREET_Y - 33, 80, 4).fill(shade(TRUNK, 0.15));
+    g.rect(x - 40, STREET_Y - 40, 80, 1.6).rect(x - 40, STREET_Y - 24, 80, 1.6).fill({ color: LAMPLIGHT, alpha: 0.2 + 0.5 * light.strength });
+  },
+};
+
+/** Balls of leaves: dark, a lighter part up where the sky is, and warm light on the side of the lamp. */
+function drawLeaves(g: Graphics, balls: readonly (readonly [number, number, number])[], x: number, y: number, { side, strength }: Shine) {
+  for (const [dx, dy, r] of balls) g.circle(x + dx, y + dy, r);
+  g.fill(LEAVES);
+  for (const [dx, dy, r] of balls) g.circle(x + dx + r * 0.16, y + dy - r * 0.22, r * 0.66);
+  g.fill(GRASS);
+  if (strength === 0) return;
+  for (const [dx, dy, r] of balls) if (dx * side >= 0) g.ellipse(x + dx + side * r * 0.42, y + dy + r * 0.05, r * 0.34, r * 0.56);
+  g.fill({ color: 0xa8b060, alpha: 0.55 * strength });
 }

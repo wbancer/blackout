@@ -55,6 +55,10 @@ export function drawStrip(g: Graphics, x1: number, y1: number, x2: number, y2: n
   g.fill(fill);
 }
 
+/** Part of a circle by itself: `arc` alone would be joined to whatever was drawn before it. */
+export const traceArc = (g: Graphics, x: number, y: number, r: number, from: number, to: number): Graphics =>
+  g.moveTo(x + r * Math.cos(from), y + r * Math.sin(from)).arc(x, y, r, from, to);
+
 /** The same colour nearer to white (`change` up to 1) or to black (down to -1). */
 export function shade(color: number, change: number): number {
   const goal = change > 0 ? 255 : 0;

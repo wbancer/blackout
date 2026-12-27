@@ -1,5 +1,6 @@
 import { Container, Rectangle, RenderTexture, Sprite, Texture, type Renderer } from 'pixi.js';
 import { WORLD_H, WORLD_W } from '../sim/constants';
+import { BAR_H } from './bar';
 
 /** 'low' does without the halos and halves the light map, for weak graphics cards. */
 export type Quality = 'high' | 'low';
@@ -17,15 +18,17 @@ export function createLightMap(renderer: Renderer, quality: Quality) {
   const lights = new Container();
   const parts: Texture[] = [];
   return {
+    /** The small picture itself. */
+    texture,
     resolution,
     /** Night first, and then all lights, in level coordinates. */
     lights,
-    /** To be laid over what is to be lit, fixed on the screen; from `x1` to `x2` if the rest needs no light. */
+    /** To be laid over what is to be lit, fixed on the screen, below the status bar; from `x1` to `x2` if the rest needs no light. */
     createCover(x1 = 0, x2 = WORLD_W): Sprite {
-      const part = new Texture({ source: texture.source, frame: new Rectangle(x1, 0, x2 - x1, WORLD_H) });
+      const part = new Texture({ source: texture.source, frame: new Rectangle(x1, BAR_H, x2 - x1, WORLD_H - BAR_H) });
       parts.push(part);
       const cover = new Sprite(part);
-      cover.x = x1;
+      cover.position.set(x1, BAR_H);
       cover.blendMode = 'multiply';
       return cover;
     },

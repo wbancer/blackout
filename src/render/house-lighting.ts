@@ -51,7 +51,7 @@ function createGlow(): Graphics {
 /** Light and dark of a house, and the halos of what shines in it. */
 export function createHouseLighting(renderer: Renderer, { def, layout, corridors }: HouseState, quality: Quality) {
   const map = createLightMap(renderer, quality);
-  const bloom = createBloom(renderer, quality, HOUSE_LEFT - HALO_ROOM, HOUSE_RIGHT + HALO_ROOM);
+  const bloom = createBloom(renderer, quality, { x1: HOUSE_LEFT - HALO_ROOM, x2: HOUSE_RIGHT + HALO_ROOM });
   const ground = corridorFloor(layout.rows);
   const night = new Graphics().rect(HOUSE_LEFT, ROOF_Y - SLAB_H, HOUSE_RIGHT - HOUSE_LEFT, ground - ROOF_Y + SLAB_H).fill(NIGHT);
 

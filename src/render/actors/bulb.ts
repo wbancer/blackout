@@ -1,11 +1,11 @@
 import type { Graphics } from 'pixi.js';
 import type { Bulb } from '../../sim/sewer/bulb';
-import { AMBER, drawGlow } from '../paint';
+import { AMBER, drawGlow, shade, traceArc } from '../paint';
+import { inked, OUTLINE } from './parts';
 
 const GLASS = 0xfff3b8;
 const HOT = 0xffffff;
 const METAL = 0xb9c0cc;
-const OUTLINE = 0x5a3f0c;
 /** It blinks in its last seconds, faster and faster. */
 const BLINK_SECONDS = 2.5;
 
@@ -16,7 +16,6 @@ export function drawBulb(g: Graphics, { x, y, timer }: Readonly<Bulb>, time: num
   g.rotation = 0.1 * Math.sin(time * 2.1);
   const off = timer < BLINK_SECONDS && ((BLINK_SECONDS - timer) ** 2 * 1.6) % 1 > 0.55;
   g.alpha = off ? 0.35 : 1;
-  const outline = { width: 2.5, color: OUTLINE, join: 'round' } as const;
   if (!off) {
     const throb = 1 + 0.06 * Math.sin(time * 7);
     for (const r of [120, 64]) drawGlow(g, 0, -26, r * throb, AMBER);
@@ -28,11 +27,12 @@ export function drawBulb(g: Graphics, { x, y, timer }: Readonly<Bulb>, time: num
     g.stroke({ width: 3, color: GLASS, cap: 'round', alpha: 0.8 });
   }
   // Glass, filament and screw.
-  g.moveTo(-8, -10).bezierCurveTo(-8, -17, -18, -20, -18, -30).arc(0, -30, 18, Math.PI, 2 * Math.PI).bezierCurveTo(18, -20, 8, -17, 8, -10).closePath();
-  g.fill(GLASS).stroke(outline);
+  const glass = () => g.moveTo(-8, -10).bezierCurveTo(-8, -17, -18, -20, -18, -30).arc(0, -30, 18, Math.PI, 2 * Math.PI).bezierCurveTo(18, -20, 8, -17, 8, -10).closePath();
+  inked(g, glass, GLASS);
+  traceArc(g, 0, -30, 15.4, -0.6, 0.9).stroke({ width: 3, color: shade(GLASS, -0.22), cap: 'round' });
   g.moveTo(-4, -11).lineTo(-7, -28).lineTo(-2.5, -23).lineTo(0, -29).lineTo(2.5, -23).lineTo(7, -28).lineTo(4, -11).stroke({ width: 2, color: AMBER, join: 'round' });
   g.ellipse(-8, -37, 4, 6).fill({ color: HOT, alpha: 0.9 });
-  g.roundRect(-8, -11, 16, 9, 2).fill(METAL).stroke({ ...outline, width: 2 });
+  inked(g, () => g.roundRect(-7, -10, 14, 8, 2), METAL);
   g.moveTo(-8, -7).lineTo(8, -8.5).stroke({ width: 1.8, color: OUTLINE });
-  g.roundRect(-4, -3, 8, 4, 1.5).fill(OUTLINE);
+  g.roundRect(-4, -2, 8, 3.5, 1.5).fill(OUTLINE);
 }

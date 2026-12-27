@@ -3,6 +3,7 @@ import { WORLD_W } from '../sim/constants';
 import { CORRIDOR_H, corridorFloor, HOUSE_LEFT, HOUSE_RIGHT, MAINS_X, ROOM_BLOCK_H, ROOMS_LEFT, ROOMS_RIGHT, SLAB_H, type HouseLayout } from '../sim/house/layout';
 import { createRng, range } from '../sim/rng';
 import type { HouseLook, WallDetail } from './house-look';
+import { drawLadder } from './ladder';
 import { CABLE_LIVE, shade, verticalFade } from './paint';
 
 // All in full light: the night comes from the light map.
@@ -18,7 +19,7 @@ const BRICKS = [0x87655f, 0x927068, 0x7c5f5d, 0x8d6b66];
 const PIPE = 0x6c768a;
 const EARTH = 0x24222b;
 const LADDER = 0x4fc06a;
-const LADDER_SHADE = 0x2c7f49;
+const LADDER_LIGHT = 0x9af0ae;
 
 /** Underside of the roof. */
 export const ROOF_Y = corridorFloor(0) - CORRIDOR_H;
@@ -182,13 +183,7 @@ export function drawGround(g: Graphics, { rows, height }: HouseLayout): void {
 export function drawLadders(g: Graphics, { terrain }: HouseLayout): void {
   for (const { x, top, bottom } of terrain.ladders) {
     g.rect(x - 30, bottom - 6, 60, 6).fill(0x5b6378).rect(x - 30, bottom - 6, 60, 2).fill(0x9aa4bd);
-    for (let y = top + 12; y < bottom - 6; y += 24) {
-      g.rect(x - 18, y - 3, 36, 6).fill(LADDER).rect(x - 18, y + 1, 36, 2).fill(LADDER_SHADE);
-    }
-    for (const side of [-18, 18]) {
-      g.roundRect(x + side - 3.5, top - 8, 7, bottom - top + 4, 3).fill(LADDER);
-      g.rect(x + side + 1.2, top - 6, 2.3, bottom - top).fill(LADDER_SHADE).rect(x + side - 2.6, top - 6, 1.6, bottom - top).fill(0x9af0ae);
-    }
+    drawLadder(g, { x, top: top - 8, bottom }, LADDER, LADDER_LIGHT);
   }
 }
 

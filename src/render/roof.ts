@@ -3,7 +3,7 @@ import { SLAB_H } from '../sim/house/layout';
 import type { HouseLook, RoofKind } from './house-look';
 import { shade } from './paint';
 import { ROOF_Y } from './shell';
-import { createSign } from './street';
+import { createSign } from './sign';
 
 // By moonlight, which comes from the right.
 
@@ -60,6 +60,15 @@ const DRAW: Record<Exclude<RoofKind, 'sign'>, (g: Graphics, x: number) => void> 
     g.circle(...at(0, -34), 4.5).fill(RIM);
   },
 };
+
+/** One of these things for a smaller house. The origin is the middle of its foot. */
+export function createRoofThing(kind: Exclude<RoofKind, 'sign'>, scale: number): Graphics {
+  const g = new Graphics();
+  DRAW[kind](g, 0);
+  g.pivot.y = TOP;
+  g.scale.set(scale);
+  return g;
+}
 
 /** All that stands on the roof. The sign with the building number lights up when the whole house has current. */
 export function createRoof(number: number, { roof }: HouseLook) {

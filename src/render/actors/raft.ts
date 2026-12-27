@@ -1,7 +1,9 @@
 import type { Graphics } from 'pixi.js';
 import { SEWER_H, WATER_Y } from '../../sim/sewer/layout';
 import { DECK_Y, RAFT_W, type Raft } from '../../sim/sewer/raft';
-import { drawGlow } from '../paint';
+import { drawGlow, shade } from '../paint';
+import { wave } from '../waves';
+import { inked, inkedLine, OUTLINE } from './parts';
 
 const PLANK = 0xc98f52;
 const PLANK_LIGHT = 0xe9bd80;
@@ -10,7 +12,6 @@ const BARREL = 0x9a5530;
 const BARREL_LIGHT = 0xc97a48;
 const HOOP = 0x4a5160;
 const ROPE = 0xd8c08a;
-const OUTLINE = 0x2a190d;
 const FOAM = 0xd6ecff;
 
 const HALF = RAFT_W / 2;
@@ -51,28 +52,29 @@ export function drawFerryRope(g: Graphics, [left, right]: readonly [number, numb
 
 /** Planks on barrels, which are under water. The origin of `g` is the middle of the deck. */
 export function drawRaft(g: Graphics, raft: Readonly<Raft>, time: number): void {
-  const outline = { width: 2.5, color: OUTLINE, join: 'round' } as const;
   g.clear();
   g.position.set(raft.x, raft.y + bobbing(time));
 
   // Seen through the water, more dimly the deeper they are.
   for (const x of [-52, 0, 52]) {
-    g.roundRect(x - 24, 7, 48, 30, 9).fill({ color: BARREL, alpha: 0.6 }).stroke({ ...outline, alpha: 0.6 });
-    g.roundRect(x - 24, 7, 48, 16, 8).fill({ color: BARREL, alpha: 0.6 });
-    g.roundRect(x - 19, 13, 38, 5, 2.5).fill({ color: BARREL_LIGHT, alpha: 0.9 });
+    g.roundRect(x - 24, 7, 48, 30, 9).fill({ color: BARREL, alpha: 0.6 }).stroke({ width: 4, color: OUTLINE, alpha: 0.7 });
+    g.roundRect(x - 24, 7, 48, 16, 8).fill({ color: BARREL, alpha: 0.7 });
+    g.roundRect(x - 19, 13, 38, 4, 2).fill({ color: BARREL_LIGHT, alpha: 0.9 });
     for (const dx of [-14, 11]) g.rect(x + dx, 7, 4, 30);
     g.fill({ color: HOOP, alpha: 0.8 });
   }
 
-  g.rect(MAST_X - 4, -MAST_H, 8, MAST_H + 4).fill(PLANK_DARK).rect(MAST_X - 3, -MAST_H, 3, MAST_H).fill(PLANK);
-  g.moveTo(MAST_X, LANTERN.y - 14).lineTo(LANTERN.x, LANTERN.y - 14).lineTo(LANTERN.x, LANTERN.y - 4).stroke({ width: 4, color: PLANK_DARK, join: 'round' });
-  g.circle(MAST_X, -MAST_H, 7).stroke({ width: 4, color: HOOP });
+  inkedLine(g, () => g.moveTo(MAST_X, LANTERN.y - 14).lineTo(LANTERN.x, LANTERN.y - 14).lineTo(LANTERN.x, LANTERN.y - 4), 3, PLANK_DARK);
+  inked(g, () => g.rect(MAST_X - 4, -MAST_H, 8, MAST_H + 4), PLANK_DARK);
+  g.rect(MAST_X - 3.5, -MAST_H, 4, MAST_H).fill(PLANK).rect(MAST_X - 3.5, -MAST_H, 1.5, MAST_H).fill(PLANK_LIGHT);
+  g.circle(MAST_X, -MAST_H, 7).stroke({ width: 8, color: OUTLINE }).circle(MAST_X, -MAST_H, 7).stroke({ width: 3.6, color: HOOP });
 
-  g.roundRect(-HALF, 0, RAFT_W, 11, 3).fill(PLANK).stroke(outline);
-  g.rect(-HALF + 3, 1.5, RAFT_W - 6, 3).fill(PLANK_LIGHT);
-  for (let x = -HALF + 20; x < HALF; x += 20) g.moveTo(x, 1).lineTo(x, 10);
-  g.stroke({ width: 2, color: PLANK_DARK });
-  for (const x of [-62, 40]) for (const dx of [0, 5]) g.moveTo(x + dx, -1).lineTo(x + dx, 12);
+  // The deck is the brightest thing far and wide: here one can stand.
+  inked(g, () => g.roundRect(-HALF, 0, RAFT_W, 11, 3), PLANK);
+  g.rect(-HALF + 1, 7.5, RAFT_W - 2, 3).fill(PLANK_DARK).rect(-HALF + 2, 0.4, RAFT_W - 4, 3).fill(PLANK_LIGHT);
+  for (let x = -HALF + 20; x < HALF; x += 20) g.rect(x - 1, 3, 2, 7.5);
+  g.fill(shade(PLANK_DARK, -0.2));
+  for (const x of [-62, 40]) for (const dx of [0, 5]) g.moveTo(x + dx, 0).lineTo(x + dx, 11);
   g.stroke({ width: 3.5, color: ROPE });
 }
 
@@ -93,7 +95,8 @@ export function drawRaftLights(g: Graphics, raft: Readonly<Raft>, time: number):
   }
   const [bow, stern] = [raft.x + raft.facing * (HALF + 3), raft.x - raft.facing * (HALF + 3)];
   // It pushes a little wave along, and leaves lines behind that spread and fade.
-  g.moveTo(bow - raft.facing * 12, WATER_Y + 9).quadraticCurveTo(bow + raft.facing * 2, WATER_Y + 7, bow + raft.facing * (15 + 2 * Math.sin(time * 9)), WATER_Y - 5);
+  const at = wave(bow, time) - WATER_Y;
+  g.moveTo(bow - raft.facing * 12, WATER_Y + 9).quadraticCurveTo(bow + raft.facing * 2, WATER_Y + 7, bow + raft.facing * (15 + 2 * Math.sin(time * 9)), WATER_Y - 6 + at);
   g.stroke({ width: 4, color: FOAM, alpha: 0.75, cap: 'round' });
   for (let i = 0; i < 6; i++) {
     const t = (time * 0.9 + i / 6) % 1;

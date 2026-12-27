@@ -64,7 +64,7 @@ function drawKey(g: Graphics) {
 
 function drawHouseIcon(g: Graphics) {
   g.poly([0, -2, 19, -15, 38, -2]).rect(5, -2, 28, 15).fill(CREAM);
-  g.rect(15, 3, 9, 10).fill(0x4a2b08);
+  g.rect(15, 3, 9, 10).fill(0x151a26);
 }
 
 /** What the status bar shows of a sewer: the number on the key, and the one of the building overhead. */

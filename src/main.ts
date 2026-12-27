@@ -45,6 +45,7 @@ app.ticker.add((ticker) => {
   const seconds = ticker.elapsedMS / 1000;
   // First, because it may replace the scene.
   const alpha = advance(seconds);
-  scene.update(alpha, seconds);
   hud.update(state, seconds);
+  scene.view.visible = !hud.hidesLevel();
+  if (scene.view.visible) scene.update(alpha, seconds);
 });

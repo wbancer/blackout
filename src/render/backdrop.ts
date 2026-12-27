@@ -27,8 +27,16 @@ export interface Hidden {
   top: number;
 }
 
-/** Night sky and skyline behind a level of the given height. */
-export function createBackdrop(levelHeight: number, hidden: Hidden = { x1: 0, x2: 0, top: 0 }) {
+/** Of all windows, how many have light in a city that sleeps as usual. */
+const LIT = 0.2;
+/** Windows whose light can be switched go on and off in so many groups per row, each spread over the whole city. */
+const GROUPS = 24;
+
+/**
+ * Night sky and skyline behind a level of the given height. With `lit`, such a part of all windows
+ * can have light, and `light` tells how many of them do.
+ */
+export function createBackdrop(levelHeight: number, hidden: Hidden = { x1: 0, x2: 0, top: 0 }, lit?: number) {
   const rng = createRng(1984);
   const view = new Container();
   nightSky ??= verticalFade(0x070a1e, 1, 0x453a78, 1, WORLD_H);
@@ -41,11 +49,13 @@ export function createBackdrop(levelHeight: number, hidden: Hidden = { x1: 0, x2
   const base = (parallax: number) => WORLD_H + (levelHeight - WORLD_H) * parallax;
   const sky = drawSky(rng, base(SKY_PARALLAX), hidden);
   view.addChild(sky);
-  const layers = LAYERS.map((layer) => ({ ...createRow(rng, layer, base(layer.parallax), hidden), parallax: layer.parallax }));
+  const layers = LAYERS.map((layer) => ({ ...createRow(rng, layer, base(layer.parallax), hidden, lit), parallax: layer.parallax }));
   view.addChild(...layers.map((l) => l.view));
 
   return {
     view,
+    /** Number of groups of windows whose light can be switched, if any. */
+    groups: lit === undefined ? 0 : GROUPS,
     scroll(cameraY: number, time: number) {
       above.visible = cameraY < hidden.top;
       sky.y = -cameraY * SKY_PARALLAX;
@@ -53,6 +63,10 @@ export function createBackdrop(levelHeight: number, hidden: Hidden = { x1: 0, x2
         layer.view.y = -cameraY * layer.parallax;
         layer.update(time);
       }
+    },
+    /** Shows only the first so many of the `groups` of windows. */
+    light(count: number) {
+      for (const { groups } of layers) groups.forEach((g, i) => (g.visible = i < count));
     },
   };
 }
@@ -75,16 +89,17 @@ function drawSky(rng: Rng, base: number, { x1, x2 }: Hidden): Graphics {
 }
 
 /** One row of houses, with haze rising in front of it. */
-function createRow(rng: Rng, { color, window, minH, maxH, minW, maxW }: (typeof LAYERS)[number], base: number, hidden: Hidden) {
+function createRow(rng: Rng, { color, window, minH, maxH, minW, maxW }: (typeof LAYERS)[number], base: number, hidden: Hidden, lit?: number) {
   const g = new Graphics();
   const free: { x: number; y: number }[] = [];
-  const beacons = new Graphics();
+  const [beacons, front] = [new Graphics(), new Graphics()];
+  const groups = lit === undefined ? [] : Array.from({ length: GROUPS }, () => new Graphics());
   for (let x = -20; x < WORLD_W; ) {
     const [w, top] = [int(rng, minW, maxW), base - int(rng, minH, maxH)];
     const cap = next(rng);
     const lights: { x: number; y: number }[] = [];
     for (let wx = x + 14; wx < x + w - 18; wx += 24) {
-      for (let wy = top + 18; wy < base - 20; wy += 32) if (chance(rng, 0.2)) lights.push({ x: wx, y: wy });
+      for (let wy = top + 18; wy < base - 20; wy += 32) if (chance(rng, lit ?? LIT)) lights.push({ x: wx, y: wy });
     }
     const left = x;
     x += w + int(rng, 0, 14);
@@ -95,18 +110,21 @@ function createRow(rng: Rng, { color, window, minH, maxH, minW, maxW }: (typeof 
       if (cap < 0.18) beacons.circle(left + w / 2, top - 45, 2.6);
     } else if (cap < 0.5) g.rect(left + 12, top - 16, w * 0.4, 16).fill(color);
     else if (cap < 0.65) g.poly([left, top, left + w / 2, top - 30, left + w, top]).fill(color);
-    for (const light of lights) g.rect(light.x, light.y, 9, 14);
-    if (lights.length > 0) g.fill({ color: window, alpha: 0.75 });
+    lights.forEach((light, i) => (groups[(i * 17 + left) % GROUPS] ?? g).rect(light.x, light.y, 9, 14));
+    if (lights.length > 0 && groups.length === 0) g.fill({ color: window, alpha: 0.75 });
     // Places between the lit windows, where one may be switched on.
     if (lights.length > 1) free.push({ x: lights[0]!.x, y: lights[0]!.y + 32 });
   }
-  g.rect(0, base - HAZE_H, hidden.x1, HAZE_H).fill(haze!).rect(hidden.x2, base - HAZE_H, WORLD_W - hidden.x2, HAZE_H).fill(haze!);
+  for (const group of groups) group.fill({ color: window, alpha: 0.75 });
+  front.rect(0, base - HAZE_H, hidden.x1, HAZE_H).fill(haze!).rect(hidden.x2, base - HAZE_H, WORLD_W - hidden.x2, HAZE_H).fill(haze!);
   beacons.fill(0xb0506a);
-  const switched = free.slice(0, SWITCHED_PER_LAYER).map(({ x, y }) => new Graphics().rect(x, y, 9, 14).fill({ color: window, alpha: 0.8 }));
+  // Those that switch by themselves would be in the way of the others.
+  const switched = free.slice(0, groups.length > 0 ? 0 : SWITCHED_PER_LAYER).map(({ x, y }) => new Graphics().rect(x, y, 9, 14).fill({ color: window, alpha: 0.8 }));
   const view = new Container();
-  view.addChild(g, ...switched, beacons);
+  view.addChild(g, ...groups, front, ...switched, beacons);
   return {
     view,
+    groups,
     update(time: number) {
       beacons.alpha = time % 1.8 < 0.9 ? 1 : 0.15;
       switched.forEach((w, i) => (w.visible = Math.sin((Math.floor(time / SWITCH_SECONDS + i * 0.31) + i * 5) * 2.4) > 0));

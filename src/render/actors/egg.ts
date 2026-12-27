@@ -1,10 +1,10 @@
 import type { Graphics } from 'pixi.js';
 import { HATCH_SECONDS, type Egg } from '../../sim/sewer/egg';
 import { drawGlow } from '../paint';
+import { inked, OUTLINE } from './parts';
 
 const SHELL = 0xf7f0d2;
 const SHADE = 0xcdbf93;
-const OUTLINE = 0x3a3322;
 const SPOTS = 0x6fae4e;
 
 const HALF_W = 14;
@@ -21,9 +21,10 @@ export function drawEgg(g: Graphics, egg: Readonly<Egg>, time: number, lit: bool
   g.rotation = lit ? (0.08 + 0.2 * progress) * Math.sin(time * 34) : 0;
   if (lit) drawGlow(g, 0, -H / 2, 34 + 26 * progress, 0xffe9a8);
   const outline = () => g.moveTo(-HALF_W, -13).bezierCurveTo(-HALF_W, -26, -7, -H, 0, -H).bezierCurveTo(7, -H, HALF_W, -26, HALF_W, -13).bezierCurveTo(HALF_W, 4, -HALF_W, 4, -HALF_W, -13).closePath();
-  outline().fill(SHELL).stroke({ width: 2.5, color: OUTLINE });
+  inked(g, outline, SHELL);
   g.moveTo(-11, -8).quadraticCurveTo(0, 2, 12, -10).quadraticCurveTo(10, -1, 0, -1).quadraticCurveTo(-9, -1, -11, -8).fill(SHADE);
   g.ellipse(-6, -11, 2.8, 2.2).ellipse(5, -15, 3.2, 2.6).ellipse(-3, -26, 2.2, 1.8).ellipse(4, -6, 2, 1.5).ellipse(6, -24, 1.8, 2.2).fill(SPOTS);
+  g.moveTo(4, -30.5).quadraticCurveTo(10, -26, 11, -17).stroke({ width: 2, color: 0xffffff, cap: 'round' });
   if (progress === 0) return;
   for (const side of [-1, 1]) {
     const points = CRACK.slice(0, 2 * Math.ceil(progress * (CRACK.length / 2)) + 2);

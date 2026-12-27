@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HOUSES } from '../src/data/houses';
-import { currentAt, isJumping, isRoomLit, jumpAt, litRooms } from '../src/render/ending-plan';
+import { cityShare, currentAt, isJumping, isRoomLit, jumpAt, litRooms } from '../src/render/ending-plan';
 import { ENDING_SECONDS } from '../src/sim/game';
 
 const COUNTS = HOUSES.map((h) => h.rooms.length);
@@ -46,6 +46,14 @@ describe('the lights of the ending', () => {
     const on = (count: number) => [0, 1, 2, 3, 4, 5].filter((room) => isRoomLit(shape, room, count));
     expect([0, 1, 2, 3, 6].map(on)).toEqual([[], [4], [4, 5], [2, 4, 5], [0, 1, 2, 3, 4, 5]]);
   });
+});
+
+it('the windows of the city come on with the houses', () => {
+  const shares = TIMES.map((t) => cityShare(COUNTS.length, t));
+  expect(shares[0]).toBeGreaterThan(0);
+  expect(shares[0]).toBeLessThan(0.4);
+  expect(shares).toEqual([...shares].sort((a, b) => a - b));
+  expect(cityShare(COUNTS.length, ENDING_SECONDS - 1)).toBe(1);
 });
 
 it('the electrician jumps when all is lit, up and down again', () => {

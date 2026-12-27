@@ -1,9 +1,9 @@
 import type { Graphics } from 'pixi.js';
 import type { Tv } from '../../sim/house/tv';
-import { drawGlow } from '../paint';
+import { drawGlow, shade } from '../paint';
+import { inked, inkedLine, OUTLINE } from './parts';
 
 const CASE = 0xc8763a;
-const OUTLINE = 0x3b2212;
 const SCREEN = 0xb9f1ff;
 const INK = 0x17324a;
 const BOOTS = 0xffd75e;
@@ -23,17 +23,20 @@ export function drawTv(g: Graphics, { x, y, mode, phase }: Readonly<Tv>, time: n
   for (const side of [-1, 1]) {
     const foot = hopping ? side * 20 : side * 11 + side * swing * 9;
     const lift = hopping ? -6 : -Math.max(0, side * Math.cos(phase / STRIDE)) * 7;
-    g.moveTo(side * 12, -26).lineTo(foot, -7 + lift).stroke({ width: 8, color: OUTLINE, cap: 'round' });
-    g.roundRect(foot - 13, -9 + lift, 21, 9, 4).fill(BOOTS).stroke({ width: 2, color: OUTLINE });
+    inkedLine(g, () => g.moveTo(side * 12, -26).lineTo(foot, -9 + lift), 4, shade(CASE, -0.4));
+    inked(g, () => g.roundRect(foot - 12, -9 + lift, 20, 7, 3.5), BOOTS);
+    g.rect(foot - 11, -4.5 + lift, 18, 2).fill(shade(BOOTS, -0.35));
   }
 
   drawGlow(g, 0, top + 32, 95, 0x8fe3ff);
   const wobble = 4 * Math.sin(time * 9);
-  g.moveTo(-20 + wobble, top - 28).lineTo(0, top).lineTo(20 + wobble, top - 26).stroke({ width: 3.5, color: 0xd8dce4, cap: 'round' });
-  g.circle(-20 + wobble, top - 28, 4).circle(20 + wobble, top - 26, 4).fill(0xff6a4a);
+  inkedLine(g, () => g.moveTo(-20 + wobble, top - 28).lineTo(0, top).lineTo(20 + wobble, top - 26), 2.6, 0xd8dce4);
+  g.circle(-20 + wobble, top - 28, 4.5).circle(20 + wobble, top - 26, 4.5).fill(0xffe9b8).stroke({ width: 2, color: OUTLINE });
 
-  g.roundRect(-44, top, 88, 64, 10).fill(CASE).stroke({ width: 3, color: OUTLINE });
+  inked(g, () => g.roundRect(-43, top, 86, 63, 10), CASE);
+  g.roundRect(-43, top + 52, 86, 11, 9).fill(shade(CASE, -0.3)).roundRect(-36, top + 1.6, 72, 2.6, 1.3).fill(shade(CASE, 0.45));
   g.roundRect(-38, top + 7, 60, 50, 9).fill(SCREEN).stroke({ width: 2.5, color: OUTLINE });
+  g.poly([-30, top + 11, -16, top + 11, -33, top + 34, -34, top + 18]).fill({ color: 0xffffff, alpha: 0.5 });
   g.circle(33, top + 18, 5).circle(33, top + 34, 5).fill(0xffe9b8).stroke({ width: 1.5, color: OUTLINE });
 
   // Wide awake, and looking where it goes.

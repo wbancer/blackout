@@ -20,6 +20,6 @@ export interface Scene {
 
 /** Picture of where the game is now. */
 export function createScene({ status, stage, houses }: GameState, renderer: Renderer, quality: Quality): Scene {
-  if (status === 'won') return createEndingScene(houses, renderer);
-  return stage.kind === 'house' ? createHouseScene(stage, renderer, quality) : createSewerScene(stage, renderer, quality);
+  if (status === 'won') return createEndingScene(houses, renderer, quality);
+  return stage.kind === 'house' ? createHouseScene(stage, renderer, quality) : createSewerScene(stage, houses, renderer, quality);
 }

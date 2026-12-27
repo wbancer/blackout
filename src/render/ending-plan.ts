@@ -21,6 +21,11 @@ export function litRooms(rooms: number, index: number, seconds: number): number 
   return Math.ceil(rooms * Math.min(1, Math.max(0, share)));
 }
 
+/** Part of the windows of the city that have light: it wakes up with the houses. */
+const AWAKE = 0.25;
+export const cityShare = (houses: number, seconds: number): number =>
+  AWAKE + (1 - AWAKE) * Math.min(1, Math.max(0, seconds - FIRST) / (houses * PER_HOUSE));
+
 /** Whether a room, counted from the top as in the house data, is among the first `count` ones from the bottom. */
 export function isRoomLit({ rows, columns }: HouseShape, room: number, count: number): boolean {
   const row = Math.floor(room / columns);

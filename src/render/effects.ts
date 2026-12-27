@@ -1,5 +1,6 @@
 import { Container, Graphics, type Text } from 'pixi.js';
-import { createText, drawGlow } from './paint';
+import { AMBER, createText, drawGlow, LIVE_GREEN } from './paint';
+import { createPool, type Particle } from './particles';
 
 const POPUP_SECONDS = 1.3;
 const POPUP_RISE = 70;
@@ -8,20 +9,10 @@ const POPUP_LINE = 36;
 export const ZAP_SECONDS = 0.8;
 const ELECTRIC = 0x8fe9ff;
 const GRAVITY = 900;
-
-interface Particle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  size: number;
-  color: number;
-  age: number;
-  life: number;
-  gravity: number;
-  /** It glows, and has a halo. */
-  hot: boolean;
-}
+/** Of all particles together: enough for a corridor that goes live with two rooms above and below it. */
+const POOL = 320;
+/** So many seconds of its way a streak is long. */
+const STREAK = 0.035;
 
 const random = (min: number, max: number) => min + Math.random() * (max - min);
 
@@ -33,45 +24,78 @@ export function createEffects() {
   view.addChild(zapLayer, dull, bright);
   const shine = new Container();
   shine.addChild(new Graphics(bright.context));
-  let particles: Particle[] = [];
+  const pool = createPool(POOL);
   let popups: { text: Text; x: number; y: number; age: number }[] = [];
   let zaps: { bolts: Graphics; halo: Graphics; body: Graphics; x: number; middle: number; age: number }[] = [];
 
-  /** Particles that fly off from one point, mostly upwards. */
-  function scatter(x: number, y: number, color: number, count: number, speed: number, hot: boolean) {
+  type Look = Pick<Particle, 'color' | 'hot' | 'shape'>;
+
+  /** Particles that fly off from one point; `from` and `to` are the limits of their direction. */
+  function scatter(x: number, y: number, count: number, speed: number, look: Look, from = -Math.PI, to = 0) {
     for (let i = 0; i < count; i++) {
-      const angle = random(-Math.PI, 0);
+      const angle = random(from, to);
       const v = random(0.3, 1) * speed;
-      const [size, life] = [random(2.5, 5), random(0.3, 0.7)];
-      particles.push({ x, y, vx: v * Math.cos(angle), vy: v * Math.sin(angle), size, color, age: 0, life, gravity: GRAVITY, hot });
+      pool.add({ x, y, vx: v * Math.cos(angle), vy: v * Math.sin(angle), size: random(2.5, 5), life: random(0.25, 0.6), gravity: GRAVITY, ...look });
     }
+  }
+
+  function show(p: Readonly<Particle>) {
+    const left = 1 - p.age / p.life;
+    const g = p.hot ? bright : dull;
+    const r = p.size * (0.4 + 0.6 * left);
+    if (p.shape === 'streak') {
+      const [dx, dy] = [p.vx * STREAK, p.vy * STREAK];
+      const width = (0.55 * r) / Math.max(1, Math.hypot(dx, dy));
+      g.poly([p.x + dy * width, p.y - dx * width, p.x - dx, p.y - dy, p.x - dy * width, p.y + dx * width]);
+    } else if (p.shape === 'crumb') g.regularPoly(p.x, p.y, r * 1.15, 3 + (Math.round(p.size * 10) % 3), p.age * 9 + p.size);
+    else g.circle(p.x, p.y, r);
+    g.fill({ color: p.color, alpha: Math.min(1, 3 * left) });
+  }
+
+  /** Text that floats up from (x, y). */
+  function popup(x: number, y: number, content: string, color: number) {
+    const text = createText({ fontSize: 34, fontWeight: 'bold', fill: color, stroke: { color: 0x120c1c, width: 6 } });
+    text.text = content;
+    text.anchor.set(0.5);
+    const below = popups.filter((p) => p.age < 0.4 && Math.abs(p.x - x) < 120 && Math.abs(p.y - y) < 120).length;
+    popups.push({ text, x, y: y - below * POPUP_LINE, age: 0 });
+    view.addChild(text);
   }
 
   return {
     view,
     /** What gives a halo. */
     shine,
-    /** Crumbs or splashes flying off from one point. */
-    burst: (x: number, y: number, color: number, count: number, speed = 260) => scatter(x, y, color, count, speed, false),
-    /** The same with a halo. */
-    sparks: (x: number, y: number, color: number, count: number, speed = 260) => scatter(x, y, color, count, speed, true),
+    popup,
+    /** Crumbs flying off from one point. */
+    burst: (x: number, y: number, color: number, count: number, speed = 260) => scatter(x, y, count, speed, { color, hot: false, shape: 'crumb' }),
+    /** Glowing streaks. */
+    sparks: (x: number, y: number, color: number, count: number, speed = 260) => scatter(x, y, count, speed, { color, hot: true, shape: 'streak' }),
+    /** A blow to a body: a few short lines to both sides, close to the floor. */
+    hit(x: number, y: number, color: number) {
+      scatter(x, y, 5, 420, { color, hot: false, shape: 'streak' }, -0.6, 0.05);
+      scatter(x, y, 5, 420, { color, hot: false, shape: 'streak' }, -Math.PI - 0.05, -Math.PI + 0.6);
+    },
+    /** Drops thrown up by something that falls into the water. */
+    splash(x: number, y: number, speed: number) {
+      scatter(x, y, 26, speed, { color: 0xbfe2ff, hot: false, shape: 'drop' }, -0.8 * Math.PI, -0.2 * Math.PI);
+      scatter(x, y, 14, 0.7 * speed, { color: 0xffffff, hot: false, shape: 'streak' });
+    },
+    /** A life more. */
+    winLife(x: number, y: number) {
+      for (const color of [AMBER, LIVE_GREEN]) scatter(x, y, 14, 460, { color, hot: true, shape: 'streak' }, -Math.PI, Math.PI);
+      popup(x, y - 25, '+1 life', LIVE_GREEN);
+    },
+    /** One life less: what lit him up goes out. */
+    loseLife: (x: number, y: number) => scatter(x, y, 12, 330, { color: 0xffd9a0, hot: true, shape: 'drop' }, -Math.PI, Math.PI),
     /** Dust that trickles from a ceiling between x1 and x2. */
     dust(x1: number, x2: number, y: number, color: number) {
       for (let x = x1; x < x2; x += random(8, 40)) {
-        particles.push({ x, y: y + random(0, 16), vx: random(-9, 9), vy: random(0, 60), size: random(1, 2.6), color, age: 0, life: random(0.6, 1.4), gravity: 110, hot: false });
+        pool.add({ x, y: y + random(0, 16), vx: random(-9, 9), vy: random(0, 60), size: random(1, 2.6), color, life: random(0.6, 1.4), gravity: 110, hot: false, shape: 'drop' });
       }
     },
     /** Where lightning strikes now. */
     flashes: () => zaps.map(({ x, middle, age }) => ({ x, y: middle, strength: 1 - age / ZAP_SECONDS })),
-    /** Text that floats up from (x, y). */
-    popup(x: number, y: number, content: string, color: number) {
-      const text = createText({ fontSize: 34, fontWeight: 'bold', fill: color, stroke: { color: 0x120c1c, width: 6 } });
-      text.text = content;
-      text.anchor.set(0.5);
-      const below = popups.filter((p) => p.age < 0.4 && Math.abs(p.x - x) < 120 && Math.abs(p.y - y) < 120).length;
-      popups.push({ text, x, y: y - below * POPUP_LINE, age: 0 });
-      view.addChild(text);
-    },
     /** Lightning around a body, which `draw` pictures as it looks under current. Its middle is `up` above y. */
     zap(x: number, y: number, draw: (g: Graphics) => void, up = 18) {
       const body = new Graphics();
@@ -86,15 +110,7 @@ export function createEffects() {
     update(seconds: number) {
       dull.clear();
       bright.clear();
-      for (const p of particles) {
-        p.age += seconds;
-        p.vy += p.gravity * seconds;
-        p.x += p.vx * seconds;
-        p.y += p.vy * seconds;
-        const left = 1 - p.age / p.life;
-        if (left > 0) (p.hot ? bright : dull).circle(p.x, p.y, p.size * (0.4 + 0.6 * left)).fill({ color: p.color, alpha: Math.min(1, 3 * left) });
-      }
-      particles = particles.filter((p) => p.age < p.life);
+      pool.update(seconds, show);
 
       for (const p of popups) {
         p.age += seconds;

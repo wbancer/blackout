@@ -70,6 +70,70 @@ Measured after slice A, on 8 cores in software rendering, both versions in turn 
 - The ending shows its row of houses from one texture, drawn anew only when a room lights up.
 - The bent legs and the turned-back head of the electrician come from hands, feet and two joints that are looked up per pose and blended number by number, so any two poses mix.
 
+## Slice B
+
+### Sewer
+- **Depth:** the back wall gets calmer and darker, with damp streaks, moss that follows the joints, and arches that lead into the dark (a second, farther wall or a hint of light behind a few grates). Fewer things repeat in step on all tiers: the same arch, pipe and hanging cable no longer stand in every tier at the same spacing.
+- **Floors:** a lit upper edge as in the houses, so that one sees where to stand; the dashed magenta strip becomes a quiet live cable in the slab. Magenta means live, so it is allowed there, but not at full strength.
+- **Headlamp:** the cone is the hero of this level. Warm, with a soft edge, a bright core at the lamp, dust floating in it, and wall shadows as now. What it touches shows its colour; what lies outside is night. Remembered walls keep their faint outline.
+- **Bloom:** lamp, bulb, the lights at the way out, eyes, signs, street lamps and live cable.
+- **Air:** drops fall from the ceiling now and then and splash on floor or water; a little mist above the water. Never in a colour or size that could be taken for an egg, a creature or a crocodile.
+- **Signs of the ways out** read from a distance: a locked one blue and calm, the matching one green and shining.
+
+### Water
+- A surface with a bright moving edge, slow waves, a darker depth, and reflections of the lamp cone and of the raft as broken light. It must be clear at a glance that it is deadly and that the raft is not.
+- The raft gets the shading of the actors, bobs in the picture only (its hitbox does not move) and leaves a small wake.
+
+### Street above the sewer
+- The houses there take after the towers: number sign, tint and roof thing of that house from the same source as in slice A. Those already finished have their windows lit, the others are dark. The street lamps work and their light falls on pavement and trees.
+
+### Enemies
+- All enemies of the houses and the sewer are looked at in the new light, dark and live, and are redrawn where they fall short of "Rules for every picture": outline, two tones, one light edge, smooth cycles for walking and flapping, a clear pose for each state (stunned, chewing, about to strike). Danger is visible: jaws, the tangle, the spark.
+- Hitboxes and timing do not move. What is drawn matches what hits.
+
+### Status bar
+- Same contents and places. It becomes a panel of its own: dark enamelled metal with screws and a lower edge that glows, brass-rimmed dials under glass with needles that swing, with a little overshoot. It does not outshine the level.
+- A low battery is seen without reading: the dials go red and blink slowly.
+- Words stay as large as they are, at least.
+
+### Particles
+- One small pool shared by all effects, drawn in one go. Electrocution, stomp, kick, egg, splash, score numbers, a life won or lost. Short, sharp, never hiding an enemy.
+
+### Overlays
+- Start, life lost, game over, pause of the kind that exists today: a calm dark veil, clear type, one line that tells the key. No menus; they come in step 8.
+- The game over screen: the lights of the city go out window by window. The name of the game is *Blackout*.
+
+### Ending
+- Bloom, warm light from the houses on the pavement, reflections on a wet street, windows of the city that come on with the houses. The electrician stands on the pavement or the street with a shadow under him, not in front of the picture.
+
+### Cost
+- As above, measured against the state after slice A: at most 1.3 times per scene, and the raft crossing is measured too.
+
+Measured after slice B, in the same way ("before" is the state after slice A). Single runs scatter by about 10 %:
+
+| Scene, 1920x1080 | Before | After | Ratio | `?quality=low` before | after | Ratio |
+|---|---|---|---|---|---|---|
+| House 7, all dark | 236 ms | 237 ms | 1.00 | 204 ms | 217 ms | 1.06 |
+| House 7, all live | 265 ms | 271 ms | 1.02 | 230 ms | 234 ms | 1.02 |
+| Sewer 2-4 | 163 ms | 203 ms | 1.25 | 162 ms | 188 ms | 1.16 |
+| Raft crossing | 185 ms | 227 ms | 1.23 | 178 ms | 216 ms | 1.21 |
+| Ending | 202 ms | 243 ms | 1.20 | 202 ms | 213 ms | 1.05 |
+
+Over 15 changes of scene the number of textures and buffers and the heap settle and stay level.
+
+## Settled in slice B [D]
+- **Night in the sewer** has the two layers of the houses: scenery in full; whatever moves, ladders and floor edges by half. With bloom, that half and the halos are laid over in one pass, which saves a full-screen layer.
+- What stands along the sewer wall follows from the number of the building and the ladders only. It never follows the hidden walls of the maze, or it would give them away.
+- **Signs of the ways out** hang beside their ladder, before the first spot where a wall can stand. Only the matching house is green, on its roof and below; all others are blue, finished ones too. Those are known by lit windows and live cable at their sides.
+- The way up is offered by an arrow and the word "Climb" under the number. The full sentence is in the status bar.
+- The water has a warning sign at both ends of the crossing. Reflections are dashes of broken light.
+- **Low battery:** red at once, then a slow blink of 1.2 s.
+- The lives in the status bar flash red when one is lost and green when one is won.
+- **Overlays:** while the game goes on, words stand on a soft band and not on a veil, so that no enemy is hidden. The game has no pause today, so there is no picture for it.
+- **Game over** covers the level, which is not drawn meanwhile. The windows of the city go out within 6 s, then the letters of a sign that says BLACKOUT, one by one.
+- **Ending:** the electrician is smaller than before (1.45 instead of 2 times) and stands on the wet road. The row of houses is one picture that also serves for its reflections and halos. A quarter of the city is lit at the start, all of it at the end.
+- Light map and halos start below the status bar.
+
 ## Slices
 - **A:** light map shared by both levels, bloom, going live, house, rooms, furniture, city, electrician (in the sewer, too).
 - **B:** sewer, water and street in the same quality, all enemies seen again in the new light, status bar, particles, overlays and ending.
