@@ -3,7 +3,7 @@ import { SEWER_H, WATER_Y } from '../../sim/sewer/layout';
 import { DECK_Y, RAFT_W, type Raft } from '../../sim/sewer/raft';
 import { drawGlow, shade } from '../paint';
 import { wave } from '../waves';
-import { inked, inkedLine, OUTLINE } from './parts';
+import { inked, inkedLine, inkedRound, OUTLINE } from './parts';
 
 const PLANK = 0xc98f52;
 const PLANK_LIGHT = 0xe9bd80;
@@ -50,11 +50,8 @@ export function drawFerryRope(g: Graphics, [left, right]: readonly [number, numb
   g.stroke({ width: 4, color: ROPE });
 }
 
-/** Planks on barrels, which are under water. The origin of `g` is the middle of the deck. */
-export function drawRaft(g: Graphics, raft: Readonly<Raft>, time: number): void {
-  g.clear();
-  g.position.set(raft.x, raft.y + bobbing(time));
-
+/** Planks on barrels, which are under water; to be drawn once. The origin of `g` is the middle of the deck. */
+export function drawRaft(g: Graphics): void {
   // Seen through the water, more dimly the deeper they are.
   for (const x of [-52, 0, 52]) {
     g.roundRect(x - 24, 7, 48, 30, 9).fill({ color: BARREL, alpha: 0.6 }).stroke({ width: 4, color: OUTLINE, alpha: 0.7 });
@@ -70,7 +67,7 @@ export function drawRaft(g: Graphics, raft: Readonly<Raft>, time: number): void 
   g.circle(MAST_X, -MAST_H, 7).stroke({ width: 8, color: OUTLINE }).circle(MAST_X, -MAST_H, 7).stroke({ width: 3.6, color: HOOP });
 
   // The deck is the brightest thing far and wide: here one can stand.
-  inked(g, () => g.roundRect(-HALF, 0, RAFT_W, 11, 3), PLANK);
+  inkedRound(g, () => g.roundRect(-HALF, 0, RAFT_W, 11, 3), PLANK);
   g.rect(-HALF + 1, 7.5, RAFT_W - 2, 3).fill(PLANK_DARK).rect(-HALF + 2, 0.4, RAFT_W - 4, 3).fill(PLANK_LIGHT);
   for (let x = -HALF + 20; x < HALF; x += 20) g.rect(x - 1, 3, 2, 7.5);
   g.fill(shade(PLANK_DARK, -0.2));

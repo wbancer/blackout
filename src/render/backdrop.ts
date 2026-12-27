@@ -38,7 +38,7 @@ const GROUPS = 24;
  */
 export function createBackdrop(levelHeight: number, hidden: Hidden = { x1: 0, x2: 0, top: 0 }, lit?: number) {
   const rng = createRng(1984);
-  const view = new Container();
+  const view = new Container({ isRenderGroup: true });
   nightSky ??= verticalFade(0x070a1e, 1, 0x453a78, 1, WORLD_H);
   haze ??= verticalFade(HAZE, 0, HAZE, 0.42);
   // On both sides of the house, and above it: that part gets lower as the camera goes up.

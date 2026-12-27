@@ -1,4 +1,4 @@
-import { FillGradient, Text, type Graphics, type TextStyleOptions } from 'pixi.js';
+import { Container, FillGradient, Graphics, Text, type TextStyleOptions } from 'pixi.js';
 
 export const AMBER = 0xffb52e;
 export const CABLE = 0x9c3a88;
@@ -6,6 +6,28 @@ export const CABLE_LIVE = 0xff62e2;
 export const LIVE_GREEN = 0x6be08a;
 export const CREAM = 0xf6ead2;
 export const ALARM = 0xff5a3c;
+
+/** For what is drawn anew at every frame: it goes to the graphics card in one go with its neighbours, instead of by itself. */
+export function createMoving(): Graphics {
+  const g = new Graphics();
+  g.context.batchMode = 'batch';
+  return g;
+}
+
+/**
+ * What seldom changes, as a group for itself. Pixi goes through a whole group again whenever a drawing in it is made anew or
+ * comes into view, so that these are kept apart from what moves, and all go to the graphics card in a few pieces.
+ */
+export function createStill(...children: Container[]): Container {
+  const view = new Container({ isRenderGroup: true });
+  view.addChild(...children);
+  const join = (part: Container) => {
+    if (part instanceof Graphics) part.context.batchMode = 'batch';
+    part.children.forEach(join);
+  };
+  join(view);
+  return view;
+}
 
 const css = (color: number, alpha: number) =>
   `rgba(${color >> 16}, ${(color >> 8) & 255}, ${color & 255}, ${alpha})`;

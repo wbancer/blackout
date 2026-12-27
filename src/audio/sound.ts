@@ -16,6 +16,8 @@ export interface Output {
   hold(levels: Levels): void;
   /** The music that is wanted, once per frame, and where in it we are if it has yet to begin. */
   turn(tune: TuneName | null, seconds: number): void;
+  /** Whether a few notes are to be heard with the menu, once per frame. */
+  sample(isWanted: boolean): void;
   volumes(volumes: Volumes): void;
   /** Which of them are to be heard at all. The others stop where they are. */
   run(which: { game: boolean; menu: boolean }): void;
@@ -25,6 +27,9 @@ export interface Volumes {
   sound: number;
   music: number;
 }
+
+/** So long does one listen to a new volume of the music. */
+const SAMPLE_SECONDS = 2.5;
 
 /** Equal steps are to sound alike. */
 const gainOf = (value: number) => (value / MOST_VOLUME) ** 1.5;
@@ -36,6 +41,7 @@ export function createSound(open: () => Output | null, settings: Settings) {
   const ear = createEar();
   let output: Output | null = null;
   let isTried = false;
+  let { music } = settings;
   let volumes = volumesOf(settings);
   let isPaused = false;
   let isHidden = false;
@@ -43,6 +49,8 @@ export function createSound(open: () => Output | null, settings: Settings) {
   let tune: TuneName | null = null;
   /** Since this music was first wanted. */
   let since = 0;
+  /** How long a sample of the music is still to be heard. */
+  let sampleFor = 0;
 
   const run = () => output?.run({ game: !isPaused && !isHidden, menu: !isHidden });
 
@@ -61,6 +69,9 @@ export function createSound(open: () => Output | null, settings: Settings) {
       run();
     },
     use(next: Settings) {
+      // The music of the game itself stands still in a pause.
+      if (isPaused && next.music !== music) sampleFor = SAMPLE_SECONDS;
+      music = next.music;
       volumes = volumesOf(next);
       output?.volumes(volumes);
     },
@@ -78,6 +89,8 @@ export function createSound(open: () => Output | null, settings: Settings) {
     update(state: GameState | null, isNowPaused: boolean, seconds: number) {
       isPaused = isNowPaused;
       run();
+      sampleFor = isPaused ? Math.max(0, sampleFor - seconds) : 0;
+      output?.sample(sampleFor > 0);
       if (isPaused) return;
       if (state !== game) output?.hush();
       game = state;

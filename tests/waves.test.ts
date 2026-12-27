@@ -48,4 +48,9 @@ describe('light on the water', () => {
     const places = (list: typeof dashes) => list.map((d) => Math.round(d.x)).filter((x) => x > 1100 && x < 1240);
     expect(places(later)).toEqual(places(dashes));
   });
+
+  it('is worked out for what is in view only, if asked', () => {
+    const all = brokenLight(0, 4000, 3);
+    expect(brokenLight(0, 4000, 3, { from: 1000, to: 1500 })).toEqual(all.filter(({ x }) => x >= 1000 && x <= 1500));
+  });
 });

@@ -2,6 +2,8 @@ import type { Graphics } from 'pixi.js';
 import { spiderTop } from '../../sim/house/enemies/spider';
 import { VERMIN, type Vermin } from '../../sim/house/enemies/vermin';
 import { drawGlow, shade } from '../paint';
+import { traceLimb } from './parts';
+import type { Point } from './pose';
 
 const BODY = 0x2a1f3a;
 /** Its outline is light: a dark one would be lost in the dark. */
@@ -57,7 +59,7 @@ export function drawSpider(g: Graphics, { x, y, facing, mode, phase, corridor }:
 }
 
 /** Hip, knee and foot of all eight: up to the ceiling, down to the floor, or spread out on the thread. */
-function legsOf(mode: Vermin['mode'], phase: number, shake: number, time: number): number[][] {
+function legsOf(mode: Vermin['mode'], phase: number, shake: number, time: number): Point[][] {
   const onThread = mode === 'lowering' || mode === 'climbing';
   /** Standing legs are bent away from what they stand on; this is where that is. */
   const up = mode === 'waiting' ? -1 : 1;
@@ -67,22 +69,22 @@ function legsOf(mode: Vermin['mode'], phase: number, shake: number, time: number
         // Climbing it takes in its thread, coming down it lets itself fall with its legs wide open.
         const paddle = mode === 'climbing' ? 0.3 * Math.sin(time * 14 + i * 1.6 + side) : 0.08 * Math.sin(time * 9 + i);
         const angle = (i - 1.5) * 0.62 + paddle;
-        const at = (r: number, turn: number) => [side * r * Math.cos(angle + turn), MID + r * Math.sin(angle + turn)];
-        return [side * 6, MID, ...at(34, -0.3), ...at(50, 0.08)];
+        const at = (r: number, turn: number) => ({ x: side * r * Math.cos(angle + turn), y: MID + r * Math.sin(angle + turn) });
+        return [{ x: side * 6, y: MID }, at(34, -0.3), at(50, 0.08)];
       }
       const swing = mode === 'walking' ? 6 * Math.sin(phase / STRIDE + i * 1.7 + side) : 0;
       const lift = mode === 'walking' ? 4 * Math.max(0, Math.cos(phase / STRIDE + i * 1.7 + side)) : 0;
-      const knee = [side * (reach * 0.55 + 6) + swing / 2 + shake, MID + up * (20 - i * 5)];
-      return [side * 6 + shake, MID, ...knee, side * reach + swing, MID - (up * h) / 2 + up * lift];
+      const knee = { x: side * (reach * 0.55 + 6) + swing / 2 + shake, y: MID + up * (20 - i * 5) };
+      return [{ x: side * 6 + shake, y: MID }, knee, { x: side * reach + swing, y: MID - (up * h) / 2 + up * lift }];
     }),
   );
 }
 
-function drawLegs(g: Graphics, legs: number[][]) {
-  for (const style of [{ width: 7, color: RIM }, { width: 3.6, color: BODY }]) {
-    for (const leg of legs) g.poly(leg, false);
-    g.stroke({ ...style, cap: 'round', join: 'round' });
+function drawLegs(g: Graphics, legs: Point[][]) {
+  for (const [width, color] of [[7, RIM], [3.6, BODY]] as const) {
+    for (const leg of legs) traceLimb(g, leg, width);
+    g.fill(color);
   }
-  for (const [, , x, y] of legs) g.circle(x!, y!, 1.7);
+  for (const [, knee] of legs) g.circle(knee!.x, knee!.y, 1.7);
   g.fill(MARK);
 }

@@ -1,4 +1,5 @@
 import { WORLD_H, WORLD_W } from '../sim/constants';
+import type { Quality } from './light-map';
 
 export interface Fit {
   scale: number;
@@ -15,3 +16,10 @@ export function fitWorld(screenW: number, screenH: number): Fit {
     offsetY: (screenH - WORLD_H * scale) / 2,
   };
 }
+
+/** On Low, the canvas is at most so many pixels wide, and the browser enlarges it. */
+const LOW_W = 1920;
+
+/** Pixels of the canvas per pixel of the page, on a screen with the given pixel ratio. `width`: of the canvas on the page. */
+export const resolutionFor = (quality: Quality, width: number, pixelRatio: number): number =>
+  quality === 'low' ? Math.min(pixelRatio, LOW_W / width) : pixelRatio;

@@ -59,6 +59,13 @@ describe('what is saved', () => {
     expect(readSave(() => stored({ ...GOOD, scores: [all] })).scores).toEqual([all]);
   });
 
+  it('remembers that the hint about slow graphics was shown, and nothing else that looks like it', () => {
+    const storage = fake();
+    openSave(() => storage).change({ wasHinted: true });
+    expect(readSave(() => storage).wasHinted).toBe(true);
+    for (const wasHinted of [undefined, false, 'yes']) expect(readSave(() => stored({ ...GOOD, wasHinted })).wasHinted).toBeUndefined();
+  });
+
   it('is only forgotten if the browser allows no storage', () => {
     const forbidden = () => {
       throw new Error('SecurityError');

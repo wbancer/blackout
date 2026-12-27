@@ -1,8 +1,8 @@
 import { Graphics } from 'pixi.js';
 import { PLAYER_H, type Player } from '../../sim/player';
 import { CABLE } from '../paint';
-import { drawCrossedEye, inked, LINE, OUTLINE, outline } from './parts';
-import { ARM, bend, BOOT, HANDS, HEAD_TOP, LEG, shoulderOf, type Figure, type Foot, type Point, type Pose } from './pose';
+import { drawCrossedEye, drawLimb, inked, inkedRound, LINE, OUTLINE } from './parts';
+import { ARM, bend, BOOT, HANDS, HEAD_TOP, LEG, shoulderOf, type Figure, type Foot, type Pose } from './pose';
 
 const OVERALLS = 0x2f6fe0;
 const OVERALLS_LIGHT = 0x6a9df5;
@@ -50,8 +50,8 @@ export function drawHead(g: Graphics, top: number, { fromBehind = false, look = 
     inked(g, face, HAIR);
     g.moveTo(-6, middle + 8.5).quadraticCurveTo(0, middle + 12, 6, middle + 8.5).stroke({ width: 3, color: HAIR_DARK });
     inked(g, () => g.moveTo(-12.5, top + 11).bezierCurveTo(-14, top - 3.5, 14, top - 3.5, 12.5, top + 11).closePath(), CAP);
-    inked(g, () => g.roundRect(-15, top + 9.5, 30, 2.6, 1.3), CAP_DARK);
-    inked(g, () => g.roundRect(-2.2, top - 1.4, 4.4, 9, 2), CAP_LIGHT);
+    inkedRound(g, () => g.roundRect(-15, top + 9.5, 30, 2.6, 1.3), CAP_DARK);
+    inkedRound(g, () => g.roundRect(-2.2, top - 1.4, 4.4, 9, 2), CAP_LIGHT);
     return;
   }
   const nose = () => g.moveTo(9 * look, middle - 1).lineTo(14 * look, middle + 3.6).lineTo(9 * look, middle + 5).closePath();
@@ -77,7 +77,7 @@ export function drawHead(g: Graphics, top: number, { fromBehind = false, look = 
 /** Headlamp on the front of the cap. */
 function drawLamp(g: Graphics, top: number, look: number, lit = true) {
   g.moveTo(-12.5, top + 8).lineTo(11 * look, top + 7).stroke({ width: 3, color: LEATHER_DARK });
-  inked(g, () => g.roundRect(10.5 * look - 4, top + 1, 8, 11, 3), 0x59606e);
+  inkedRound(g, () => g.roundRect(10.5 * look - 4, top + 1, 8, 11, 3), 0x59606e);
   g.ellipse(14.5 * look, top + 6.5, 2.4, 4.6).fill(lit ? 0xfffbe0 : 0x8a90a0);
 }
 
@@ -94,22 +94,13 @@ function drawBoot(g: Graphics, { x, y, tilt }: Foot, far: boolean) {
   g.restore();
 }
 
-/** Two bones and the joint between them. */
-function drawLimb(g: Graphics, from: Point, joint: Point, to: Point, width: number, color: number) {
-  const trace = () => g.moveTo(from.x, from.y).lineTo(joint.x, joint.y).lineTo(to.x, to.y);
-  trace();
-  g.stroke({ ...outline, width: width + 2 * LINE });
-  trace();
-  g.stroke({ width, color, cap: 'round', join: 'round' });
-}
-
 function drawLeg(g: Graphics, { hip, hips, feet, knees }: Pose, limb: 0 | 1, equal: boolean) {
   const far = limb === 0 && !equal;
   const sole = feet[limb];
   const from = { x: hip.x + hips[limb], y: hip.y };
   const to = { x: sole.x - 1, y: sole.y - BOOT.ankle - 2 };
   const knee = bend(from, to, LEG, knees[limb]);
-  drawLimb(g, from, knee, to, 8.5, far ? OVERALLS_DARK : OVERALLS);
+  drawLimb(g, [from, knee, to], 8.5, far ? OVERALLS_DARK : OVERALLS);
   if (!far) {
     // A patch on the knee, and light along the shin.
     g.moveTo(knee.x - 2.4, knee.y + 1).lineTo(to.x - 2.4, to.y - 1).stroke({ width: 1.6, color: OVERALLS_LIGHT, cap: 'round' });
@@ -120,8 +111,8 @@ function drawLeg(g: Graphics, { hip, hips, feet, knees }: Pose, limb: 0 | 1, equ
 function drawArm(g: Graphics, pose: Pose, limb: 0 | 1, equal: boolean) {
   const far = limb === 0 && !equal;
   const [from, hand] = [shoulderOf(pose, limb), pose.hands[limb]];
-  drawLimb(g, from, bend(from, hand, ARM, pose.elbows[limb]), hand, 6, far ? SHIRT_DARK : SHIRT);
-  inked(g, () => g.circle(hand.x, hand.y, 3.9), far ? GLOVES_DARK : GLOVES);
+  drawLimb(g, [from, bend(from, hand, ARM, pose.elbows[limb]), hand], 6, far ? SHIRT_DARK : SHIRT);
+  inkedRound(g, () => g.circle(hand.x, hand.y, 3.9), far ? GLOVES_DARK : GLOVES);
 }
 
 /** Runs clockwise as he lays it. */
@@ -143,7 +134,7 @@ function drawBody(g: Graphics, { hip, neck }: Pose, fromBehind: boolean, coil: n
   g.translateTransform(hip.x, hip.y);
   g.rotateTransform(Math.atan2(neck.x - hip.x, hip.y - neck.y));
   if (coil !== null && !fromBehind) drawCoil(g, -9.5, -length * 0.55, coil);
-  inked(g, () => g.roundRect(-half, -length, 2 * half, length + 5, 7), SHIRT);
+  inkedRound(g, () => g.roundRect(-half, -length, 2 * half, length + 5, 7), SHIRT);
   g.roundRect(-half, -length + 1, 4.5, length, 4).fill(SHIRT_DARK);
   // A sleeveless work suit, closed up to the collar, with bands that shine in the dark.
   g.roundRect(-half, -length + 2, 2 * half, length + 3, 5).fill(OVERALLS);
@@ -174,15 +165,15 @@ function drawTool(g: Graphics, { pose, tool, twist, coil }: Figure) {
     g.stroke({ width: 3 + 2 * 1.5, color: OUTLINE, cap: 'round' });
     trace();
     g.stroke({ width: 3, color: CABLE, cap: 'round' });
-    inked(g, () => g.roundRect(x - 1.8, y - 8, 3.6, 9, 1), STEEL);
-    inked(g, () => g.circle(x, y - 10, 5), STEEL);
+    inkedRound(g, () => g.roundRect(x - 1.8, y - 8, 3.6, 9, 1), STEEL);
+    inkedRound(g, () => g.circle(x, y - 10, 5), STEEL);
     g.moveTo(x, y - 10).lineTo(x + 4 * Math.cos(coil), y - 10 + 4 * Math.sin(coil)).stroke({ width: 1.8, color: 0x59606e });
     return;
   }
   const dir = y < -PLAYER_H / 2 ? -1 : 1;
   const flat = 1.2 + 1.4 * Math.abs(Math.cos(twist));
   inked(g, () => g.rect(x - flat, Math.min(y, y + dir * 17), 2 * flat, 17), STEEL);
-  inked(g, () => g.roundRect(x - 3.4, y - (dir > 0 ? 6 : 3), 6.8, 9, 2.5), CAP);
+  inkedRound(g, () => g.roundRect(x - 3.4, y - (dir > 0 ? 6 : 3), 6.8, 9, 2.5), CAP);
   g.rect(x + 2.4 * Math.sin(twist) - 0.7, y - (dir > 0 ? 6 : 3), 1.4, 9).fill(CAP_DARK);
 }
 

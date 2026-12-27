@@ -19,6 +19,8 @@ export interface Save {
   reached: number;
   /** The best first. */
   scores: readonly Score[];
+  /** The hint about slow graphics was shown, and is not to come again. */
+  wasHinted?: true;
 }
 
 const KEY = 'blackout';
@@ -62,6 +64,7 @@ export function readSave(storage: () => Storage): Save {
     settings: readSettings(saved.settings),
     reached: isHouse(saved.reached) ? saved.reached : FIRST_SAVE.reached,
     scores: scores.filter(isScore).reduce(addScore, [] as Score[]),
+    ...(saved.wasHinted === true && { wasHinted: true }),
   };
 }
 

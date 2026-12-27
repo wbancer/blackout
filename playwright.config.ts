@@ -4,6 +4,8 @@ const url = 'http://localhost:5199';
 
 export default defineConfig({
   testDir: 'e2e',
+  // Runs in other browsers, see playwright.browsers.config.ts.
+  testIgnore: 'browsers.spec.ts',
   outputDir: 'test-results',
   // Software rendering takes all cores and only reaches a few frames per second.
   workers: 1,

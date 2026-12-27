@@ -95,7 +95,9 @@ export async function render(piece: Piece): Promise<Take> {
     const from = i * SLICE_SECONDS;
     return { from, layers: passing.filter(({ at }) => at >= from && at < from + SLICE_SECONDS) };
   });
-  const rendered = await Promise.all(slices.filter((slice) => slice.layers.length > 0).map((slice) => renderSlice(slice.layers, slice.from, channels)));
+  // One after the other: to prepare all of them at once would hold up the picture for too long.
+  const rendered: Awaited<ReturnType<typeof renderSlice>>[] = [];
+  for (const slice of slices) if (slice.layers.length > 0) rendered.push(await renderSlice(slice.layers, slice.from, channels));
 
   const ctx = new OfflineAudioContext(channels, Math.ceil(end * SAMPLE_RATE), SAMPLE_RATE);
   const out = new GainNode(ctx, { gain });

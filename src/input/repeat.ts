@@ -1,3 +1,5 @@
+import type { Input } from '../sim/types';
+
 /** What the player wants of a menu, or of the game as a whole. 'escape' is the key that goes back in a menu and pauses the game. */
 export type Command = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'pause' | 'escape';
 
@@ -6,6 +8,8 @@ export interface Listener {
   press(command: Command): void;
   release(command: Command): void;
   use(): void;
+  /** Nothing holds this action any more. */
+  letGo?(action: keyof Input): void;
 }
 
 const FIRST_SECONDS = 0.4;

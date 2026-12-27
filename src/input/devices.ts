@@ -10,7 +10,7 @@ export function attachDevices(target: Window, on: { command(command: Command): v
   const { press, release } = repeat;
   /** Index of the gamepad that was used last, or null for the keyboard. */
   let inUse: number | null = null;
-  const readKeyboard = attachKeyboard(target, { press, release, use: () => void (inUse = null) });
+  const readKeyboard = attachKeyboard(target, { press, release, use: () => void (inUse = null), letGo: (action) => gate.letGo(action) });
   // It exists only where the page is served safely.
   const gamepads = createGamepads(() => target.navigator.getGamepads?.() ?? [], { press, release, use: (index) => void (inUse = index) });
   const gate = createGate(() => joinInputs(readKeyboard(), gamepads.read()));

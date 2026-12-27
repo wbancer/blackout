@@ -50,6 +50,8 @@ export const SOUNDS = {
   // What is won.
   tvAwake: piece(0.36, hiss(2600, 0.8, 0.14, 0.5, { hold: 0.06 }), jingle('square', ['D5', 'A4', 'D5', 'F#5'], 0.085, 0.08, 0.1)),
   tvCaught: piece(0.39, hiss(2600, 0.8, 0.07, 0.4), jingle('square', ['D5', 'F#5', 'A5', 'F#5', 'A5', 'D6'], 0.075, 0.075, 0.04)),
+  // Gone: a sigh of the same small machine.
+  tvEscaped: piece(0.3, jingle('square', ['F5', 'D5'], 0.15, 0.13), tone('square', [hzOf('A4'), hzOf('D4')], 0.42, 0.3, { at: 0.3, hold: 0.12, filter: { type: 'lowpass', hz: [2000, 700] } })),
   bulb: piece(0.26, [['A5', 0], ['E6', 0.09], ['D6', 0.18]].map(([note, at]) => tone('sine', hzOf(note as string), 0.6, 0.35, { at: at as number }))),
   bulbCaught: piece(0.45, jingle('triangle', ['D5', 'F#5', 'A5', 'D6'], 0.09, 0.14)),
   bell: piece(0.3, [['F#5', 0], ['D5', 0.32]].flatMap(([note, at]) => [[1, 0.5, 1.1], [2, 0.18, 0.7], [2.99, 0.1, 0.4]].map(([part, gain, seconds]) => tone('sine', hzOf(note as string) * part!, seconds!, gain!, { at: at as number })))),

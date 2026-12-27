@@ -6,7 +6,7 @@ import { drawFurnishing, drawRunning, SHINE } from './furnishings';
 import type { RoomLight } from './house-lights';
 import type { RoomLook } from './house-look';
 import { drawWallArt, drawWalls, type Inside } from './interior';
-import { verticalFade } from './paint';
+import { createMoving, verticalFade } from './paint';
 
 /** What the colours of a room without light are multiplied by, besides the night: only silhouettes are left. */
 const DARKNESS = 0.36;
@@ -46,7 +46,7 @@ export function createRoomView(outer: Rect, room: RoomDef, look: RoomLook) {
     const body = new Graphics();
     drawFurnishing(body, kind, x, floor);
     // A running one is seen in the dark as well.
-    const [bright, moving] = [new Graphics(body.context), new Graphics()];
+    const [bright, moving] = [new Graphics(body.context), createMoving()];
     const { dx, up, radius, color } = SHINE[kind];
     const halo = new Graphics().circle(x + dx, floor - up, radius).fill({ color, alpha: 0.55 });
     below.addChild(body);
@@ -56,17 +56,18 @@ export function createRoomView(outer: Rect, room: RoomDef, look: RoomLook) {
   });
   shine.addChild(...lamps.map((l) => l.shine));
 
-  const [view, inTheDark] = [new Container(), new Container()];
-  inTheDark.addChild(walls, ...lamps.map((l) => l.view), furniture, below);
-  view.addChild(inTheDark, above);
+  const view = new Container();
+  view.addChild(walls, ...lamps.map((l) => l.view), furniture, below);
   return {
     view,
+    /** What runs, to be laid over all rooms: it changes at every frame, and they do not. */
+    running: above,
     /** What gives a halo. It belongs into another picture, so that it does not go with `view`. */
     shine,
     /** `sway`: angle of the lamps. */
     update(light: RoomLight, sway: number, time: number) {
       const grey = Math.round(255 * (DARKNESS + (1 - DARKNESS) * light.flood));
-      inTheDark.tint = (grey << 16) | (grey << 8) | grey;
+      view.tint = (grey << 16) | (grey << 8) | grey;
       for (const lamp of lamps) lamp.update(light.lamps, sway);
       appliances.forEach(({ kind, x, body, bright, moving, halo }, i) => {
         const level = light.appliances[i]!;

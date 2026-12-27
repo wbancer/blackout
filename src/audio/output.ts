@@ -36,6 +36,7 @@ export function openOutput(library: Library | null): Output | null {
     hush: game.mixer.hush,
     hold: game.mixer.hold,
     turn: game.mixer.turn,
+    sample: (isWanted) => menu.mixer.turn(isWanted ? 'title' : null, 0),
     volumes(volumes) {
       game.mixer.volumes(volumes);
       menu.mixer.volumes(volumes);

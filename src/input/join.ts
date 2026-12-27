@@ -15,6 +15,10 @@ export function createGate(read: () => Input) {
     close() {
       blocked = read();
     },
+    /** To be told when something is let go of: it may be held again before the next `read`. */
+    letGo(action: keyof Input) {
+      blocked = { ...blocked, [action]: false };
+    },
     read(): Input {
       const held = read();
       blocked = eachAction((action) => blocked[action] && held[action]);

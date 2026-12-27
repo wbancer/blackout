@@ -126,6 +126,7 @@ function raft(): HelpScene {
   const water = createWater();
   const [deck, lights, man] = [new Graphics(), new Graphics(), createStandIn(true)];
   view.addChild(water.view, deck, water.reflections, lights, man.view);
+  drawRaft(deck);
   return {
     view,
     x: MIDDLE,
@@ -135,7 +136,7 @@ function raft(): HelpScene {
       const t = loop(time, 8);
       const facing = t < 0.5 ? 1 : -1;
       const at = { x: MIDDLE - 130 + 260 * (1 - Math.abs(2 * t - 1)), y: DECK_Y, facing, timer: 0, carries: true } as const;
-      drawRaft(deck, at, time);
+      deck.position.set(at.x, at.y + bobbing(time));
       drawRaftLights(lights, at, time);
       const { x } = lanternOf(at, time);
       water.update(0, time, [{ x1: x - 75, x2: x + 75, color: WARM, strength: 0.8 }]);

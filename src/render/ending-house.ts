@@ -36,7 +36,7 @@ export function createEndingHouse(def: HouseDef, x: number, groundY: number, slo
   const dark = def.rooms.map(({ appliances }) => ({ powered: false, lamps: 0, flood: 0, appliances: appliances.map(() => 0) }));
   const bright = def.rooms.map(({ appliances }) => ({ powered: true, lamps: 1, flood: 1, appliances: appliances.map(() => 1) }));
   const cables = live.map(() => new Graphics());
-  house.addChild(shell, mains, ...rooms.map((r) => r.view), ...cables);
+  house.addChild(shell, mains, ...rooms.flatMap((r) => [r.view, r.running]), ...cables);
 
   const roof = groundY - (ground - ROOF_Y) * scale;
   const signs = [false, true].map((lit) => createSign(def.number, x, roof - SIGN / 2 - 8, SIGN, lit));

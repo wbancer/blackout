@@ -1,7 +1,7 @@
 import type { Graphics } from 'pixi.js';
 import { BAT_H, type Bat } from '../../sim/house/enemies/bat';
 import { drawGlow, shade } from '../paint';
-import { inked, inkedLine, OUTLINE, outline } from './parts';
+import { inked, inkedLine, inkedRound, OUTLINE, outline } from './parts';
 
 const FUR = 0x9a6ddb;
 const WING = 0x6f43b6;
@@ -27,13 +27,13 @@ export function drawBat(g: Graphics, { x, y, facing, mode, crossing, ignoreFor }
 
   // Claws, which hold on to the player's hands.
   inkedLine(g, () => [-6, 6].forEach((dx) => g.moveTo(dx, -6).lineTo(dx + (carrying ? Math.sign(dx) * 5 : 0), carrying ? 4 : -1)), 2, BONES);
-  inked(g, () => g.ellipse(0, MID, 13, BAT_H / 2 - 2), FUR);
+  inkedRound(g, () => g.ellipse(0, MID, 13, BAT_H / 2 - 2), FUR);
   g.ellipse(-3, MID + 5, 8.5, 9).fill(shade(FUR, -0.28)).ellipse(3, MID + 5, 6, 8).fill(shade(FUR, 0.3));
   for (const side of [-1, 1]) {
     inked(g, () => g.poly([side * 3 + 2, MID - 16, side * 12 + 2, MID - 32, side * 14 + 2, MID - 11]), FUR);
     g.poly([side * 6 + 2, MID - 17, side * 11 + 2, MID - 27, side * 12 + 2, MID - 14]).fill(shade(FUR, -0.4));
   }
-  inked(g, () => g.circle(2, MID - 9, 12), FUR);
+  inkedRound(g, () => g.circle(2, MID - 9, 12), FUR);
   g.moveTo(-6, MID - 16).quadraticCurveTo(1, MID - 22, 9, MID - 17).stroke({ width: 2.2, color: shade(FUR, 0.45), cap: 'round' });
   // For a while after a drop it is tired of him, and looks like it.
   const sated = !carrying && ignoreFor > 0;

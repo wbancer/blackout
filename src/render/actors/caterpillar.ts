@@ -1,7 +1,7 @@
 import type { Graphics } from 'pixi.js';
 import type { Vermin } from '../../sim/house/enemies/vermin';
 import { shade } from '../paint';
-import { drawCrossedEye, drawStars, inked, LINE, OUTLINE } from './parts';
+import { drawCrossedEye, drawStars, inkedRound, LINE, OUTLINE } from './parts';
 
 const GREEN = 0x74d239;
 const PALE = 0xb2ec72;
@@ -53,7 +53,7 @@ export function drawCaterpillar(g: Graphics, { x, y, facing, mode, timer, phase 
     g.circle(hx + dx * 1.8 + 2, hy - 25 + droop, 4).fill(FEET).stroke({ width: 1.5, color: OUTLINE });
   }
   const ry = stunned ? 10 : 14;
-  inked(g, () => g.ellipse(hx, hy, 14, ry), shade(GREEN, -0.3));
+  inkedRound(g, () => g.ellipse(hx, hy, 14, ry), shade(GREEN, -0.3));
   g.ellipse(hx, hy - 2, 13.4, ry - 2).fill(GREEN).ellipse(hx - 3, hy - ry * 0.62, 7, ry * 0.18).fill(shade(GREEN, 0.55));
   if (stunned) {
     drawCrossedEye(g, hx - 2, hy - 2, 3);

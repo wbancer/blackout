@@ -2,7 +2,7 @@
 
 ## Context
 
-You want to play something like *Electrician* (Synapse, Atari 8-bit, 1984) at FullHD/4K. The project folder is empty, so this is a new build.
+You want to play something like *Electrician* (Synapse, Atari 8-bit, 1984) at FullHD/4K. This is a new build.
 
 Your choices: **faithful 1984 rules with modern feel**, **crisp vector art with real lighting**, **browser game**.
 
@@ -121,11 +121,9 @@ Each step is one subagent task (Opus): failing tests first, then code. I review 
 6. **All 8 houses, battery, ending:** *Test:* every house is well formed and can be finished by a scripted player.
 7. **Final art and lighting:** characters, rooms, light map, bloom, particles, HUD dials.
 8. **Audio, menus, saves, gamepad.**
-9. **Polish:** difficulty tuning, performance, README.
+9. **Polish:** difficulty tuning, performance, README. Exact rules: [POLISH.md](POLISH.md).
 
 **Checkpoint after step 3:** you play house 1 and tell me whether the movement and wiring feel right before I build on it.
-
-Git: the folder is not a repository. With this plan approved I run `git init`, but I ask before each commit.
 
 ## Verification
 
@@ -133,7 +131,7 @@ Git: the folder is not a repository. With this plan approved I run `git init`, b
 - Playwright starts the real game, plays part of house 1 with key presses, checks for console errors, and takes screenshots at 1920×1080 and 3840×2160 that I inspect.
 - A scripted player finishes all 8 houses and sewers in the simulation, proving the game can be completed (the original shipped with a bug that made it unbeatable).
 - Performance target is 60 fps at 4K. This machine has a virtual GPU, so I can only measure simulation and draw cost here. **You need to confirm the frame rate on your real screen**; the quality setting lowers bloom and light resolution if needed.
-- To play: `npm install && npm run dev`, open the printed address, press F.
+- To play: see the [README](../README.md).
 
 ## Not included
 

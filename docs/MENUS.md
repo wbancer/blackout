@@ -42,10 +42,10 @@ Title ─ Play ─────────────► game ─ Esc / Start �
 | Music | 0 to 10 | 6 |
 | Full screen | On, Off | as it is; not stored |
 
-They take effect at once, also in a game that is paused. `?quality=low` in the address goes before the setting, and is not stored. A click on a volume makes it one louder, and after 10 silent. Changing one of them ends the muting.
+They take effect at once, also in a game that is paused. `?quality=low` in the address goes before the setting, and is not stored. Low leaves out the glow of the brightest places, halves the light map, and gives the canvas at most as many pixels as 1920x1080 has, which the browser enlarges. A click on a volume makes it one louder, and after 10 silent. Changing one of them ends the muting.
 
 ## Saves
-- In the browser (`localStorage`), one entry `blackout` with a version number: settings, the furthest house reached, the high scores.
+- In the browser (`localStorage`), one entry `blackout` with a version number: settings, the furthest house reached, the high scores, and whether the hint about slow graphics was shown (see [POLISH.md](POLISH.md)).
 - What is missing, damaged or of another version is replaced by the values at first, entry by entry; nothing on it may stop the game. The same if the browser does not allow storage: then all works, but is forgotten.
 - A house counts as reached when it is entered.
 - **High scores:** the best 5, each with score, house reached (or "all houses"), the house it began in if not the first, and the date. No names. A score of 0 is not listed. Entered at game over, at the ending, and when a game is given up. The overlay says "New best!" if it is the first in the list.
@@ -74,4 +74,4 @@ They take effect at once, also in a game that is paused. `?quality=low` in the a
 - **How to play** has two pages, the houses and the sewer. Its pictures move. The keys stand in one line above them. The title is not drawn behind it: the page costs about as much as a house by itself.
 - Of two equal scores the older one comes first, so that an equal score is no "New best!".
 - When the gamepad in use is unplugged, the hints go back to the keyboard.
-- Only what is held is known of a gamepad, once per frame. A press that begins and ends within one frame is lost.
+- Only what is held is known of a gamepad, once per frame. A press that begins and ends within one frame is lost. The keyboard tells of every press: a jump pressed again before the first frame after a menu counts.

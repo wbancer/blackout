@@ -13,6 +13,7 @@ const bell: GameEvent = { type: 'sewerComplete' };
 function fake() {
   const log: string[] = [];
   let last = '';
+  let isSampling = false;
   /** What is told again and again counts once. */
   const once = (text: string) => void (text !== last && log.push((last = text)));
   const output: Output = {
@@ -21,6 +22,10 @@ function fake() {
     hush: () => log.push('hush'),
     hold: () => {},
     turn: (tune, seconds) => once(`tune ${tune}${tune ? ` from ${seconds.toFixed(1)}` : ''}`),
+    sample: (isWanted) => {
+      if (isWanted !== isSampling) log.push(isWanted ? 'sample' : 'sample over');
+      isSampling = isWanted;
+    },
     volumes: ({ sound, music }) => log.push(`volumes ${sound.toFixed(2)} ${music.toFixed(2)}`),
     run: ({ game, menu }) => state.push(`${game ? 'game' : ''} ${menu ? 'menu' : ''}`.trim()),
   };
@@ -124,6 +129,44 @@ describe('the sound', () => {
     expect(log[0]).toBe('volumes 1.00 0.00');
     sound.use({ ...settings, sound: 0, music: 10 });
     expect(log.at(-1)).toBe('volumes 0.00 1.00');
+  });
+
+  it('lets a few notes be heard when the music is changed in a pause, and stops them when that is over', () => {
+    const { log, open } = fake();
+    const sound = createSound(open, settings);
+    const game = createGame(HOUSES, 5);
+    const samples = () => log.filter((l) => l.startsWith('sample'));
+    sound.unlock();
+    sound.update(game, false, 0.1);
+    sound.update(game, true, 0.1);
+    sound.use({ ...settings, sound: 3 });
+    sound.update(game, true, 0.1);
+    expect(samples()).toEqual([]);
+    sound.use({ ...settings, sound: 3, music: 8 });
+    sound.update(game, true, 0.1);
+    expect(samples()).toEqual(['sample']);
+    // Each further step lets it go on, without beginning again.
+    sound.update(game, true, 1.5);
+    sound.use({ ...settings, sound: 3, music: 9 });
+    sound.update(game, true, 1.5);
+    expect(samples()).toEqual(['sample']);
+    sound.update(game, true, 3);
+    sound.update(game, true, 0.1);
+    expect(samples()).toEqual(['sample', 'sample over']);
+    sound.use({ ...settings, sound: 3, music: 4 });
+    sound.update(game, true, 0.1);
+    sound.update(game, false, 0.1);
+    expect(samples().at(-1)).toBe('sample over');
+  });
+
+  it('needs no sample on the title, where the music plays anyway', () => {
+    const { log, open } = fake();
+    const sound = createSound(open, settings);
+    sound.unlock();
+    sound.update(null, false, 0.1);
+    sound.use({ ...settings, music: 2 });
+    sound.update(null, false, 0.1);
+    expect(log).not.toContain('sample');
   });
 
   it('does without where there is none, or where it fails', () => {

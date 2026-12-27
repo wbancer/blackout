@@ -11,7 +11,8 @@
     "difficulty": "vitest run --config vitest.difficulty.ts",
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test",
-    "deploy": "npm run build && rsync -a --delete dist/ /srv/blackout/"
+    "deploy": "npm run build && rsync -a --delete dist/ /srv/blackout/",
+    "e2e:browsers": "playwright test --config playwright.browsers.config.ts"
   },
   "dependencies": {
     "pixi.js": "^8.24.0"

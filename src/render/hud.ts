@@ -8,7 +8,7 @@ import { BAR_H, createLabel } from './bar';
 import { createHouseStatus } from './house-status';
 import { createMeter } from './meter';
 import { createOverlay } from './overlay';
-import { ALARM, AMBER, CREAM, LIVE_GREEN } from './paint';
+import { ALARM, AMBER, CREAM, createStill, LIVE_GREEN } from './paint';
 import { createPanel } from './panel';
 import { createSewerStatus } from './sewer-status';
 
@@ -56,8 +56,7 @@ export function createHud() {
     [statusX, WORLD_W - 16],
   ]);
   const overlay = createOverlay();
-  const items = new Container();
-  items.addChild(panel, houseStatus.view, sewerStatus.view, head, lives, meter.view, battery.view, status, hints);
+  const items = createStill(panel, houseStatus.view, sewerStatus.view, head, lives, meter.view, battery.view, status, hints);
   view.addChild(items, overlay.view);
 
   let shownLives: number | null = null;

@@ -1,6 +1,7 @@
 import { Container, Graphics, type Renderer } from 'pixi.js';
 import { WORLD_W } from '../sim/constants';
 import { pointsFor, type GameEvent } from '../sim/game';
+import { LEAD } from '../sim/house/enemies/spark';
 import type { Enemy } from '../sim/house/enemies/step';
 import { CABLE_H, corridorFloor, CORRIDOR_H, HOUSE_LEFT, HOUSE_RIGHT, MAINS_X, SLAB_H } from '../sim/house/layout';
 import type { HouseState } from '../sim/house/step';
@@ -16,7 +17,7 @@ import { drawSpider } from './actors/spider';
 import { drawTv } from './actors/tv';
 import { drawWeb } from './actors/web';
 import { createBackdrop } from './backdrop';
-import { createCamera } from './camera';
+import { createCamera, inView } from './camera';
 import { drawChewing } from './corridor';
 import { createEffects, type Effects } from './effects';
 import { branchFill, createLiveClock, PULSE_SECONDS, shakeAt, STILL } from './going-live';
@@ -60,6 +61,9 @@ function drawEnemy(g: Graphics, enemy: Readonly<Enemy>, time: number) {
       return drawSpark(g, enemy, time);
   }
 }
+
+/** How far around their place things are drawn: a spark shows its way ahead, and a spider hangs from the ceiling. */
+const reachOf = (kind: Enemy['kind'] | undefined) => (kind === 'spark' ? LEAD + 60 : CORRIDOR_H + 20);
 
 /** The city goes on so far behind the edges of the house, which shakes at times. */
 const SHAKE_ROOM = 9;
@@ -157,12 +161,15 @@ export function createHouseScene(state: HouseState, renderer: Renderer, quality:
       camera.follow(shown.y, seconds);
       showCurrent(seconds);
       showChewing();
-      tvs.update(state.tvs, motion, alpha, time);
-      enemies.update(state.enemies, motion, alpha, time);
+      const isSeen = (thing: { x: number; y: number; kind?: Enemy['kind'] }) => inView({ x: 0, y: camera.y }, thing, reachOf(thing.kind));
+      tvs.update(state.tvs, motion, alpha, time, isSeen);
+      enemies.update(state.enemies, motion, alpha, time, isSeen);
       showWebs(shown);
       leaveTrail();
       const isDark = state.player.deathCause === 'battery';
       gloom.alpha = approach(gloom.alpha, isDark ? GLOOM : 0, (GLOOM * seconds) / GLOOM_SECONDS);
+      // Drawn even where nothing is seen of it, it would cost as much as when it is black.
+      gloom.visible = gloom.alpha > 0;
       player.update(state, shown, seconds, state.wiring);
       // In a web he leans from side to side.
       if (webHolding(state)) player.view.rotation = 0.13 * shown.facing + 0.03 * Math.sin(time * 30);

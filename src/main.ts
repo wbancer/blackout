@@ -1,3 +1,4 @@
+import { isWebGLSupported } from 'pixi.js';
 import { readAddress, startAt } from './address';
 import { createLibrary } from './audio/library';
 import { openOutput } from './audio/output';
@@ -7,18 +8,28 @@ import { attachDevices } from './input/devices';
 import { onHotkey } from './input/hotkey';
 import { attachPointer } from './input/pointer';
 import { createMenus } from './menus';
+import { createSlowWatch } from './pace';
 import { createPlay } from './play';
 import { createApp } from './render/app';
 import { createMutedSign } from './render/muted-sign';
+import { showPace } from './render/pace-line';
+import { createSlowHint } from './render/slow-hint';
 import { createTitleScene } from './render/title-scene';
 import { openSave } from './save';
 import { MENUS, type Action } from './ui/menu';
 import { WORDS } from './ui/words';
 
-const { app, world } = await createApp();
+if (!isWebGLSupported()) {
+  const reason = document.createElement('p');
+  reason.textContent = 'Blackout needs WebGL, which this browser does not offer. Turn on hardware acceleration in its settings, or try another browser.';
+  document.body.append(reason);
+  throw new Error('No WebGL');
+}
+
 const address = readAddress(location.search);
 const save = openSave(() => localStorage);
 let settings = { ...save.data.settings, ...(address.quality && { quality: address.quality }) };
+const { app, world, use } = await createApp(settings.quality);
 const newSeed = () => address.seed ?? Date.now();
 
 const library = createLibrary();
@@ -58,6 +69,8 @@ function act(action: Action) {
       save.change({ settings: { ...save.data.settings, ...action.change } });
       sound.use(settings);
       mutedSign.visible = settings.muted;
+      if (settings.quality === 'low') slowHint.hide();
+      use(settings.quality);
       return play.use(settings);
   }
 }
@@ -96,7 +109,10 @@ function showTitle() {
 }
 const mutedSign = createMutedSign();
 mutedSign.visible = settings.muted;
-world.addChild(play.view, menus.view, mutedSign);
+const slowHint = createSlowHint();
+const isSlow = createSlowWatch();
+world.addChild(play.view, menus.view, mutedSign, slowHint.view);
+if (address.showsPace) showPace(app, () => settings.quality);
 if (address.start) play.begin(address.start, newSeed());
 else showTitle();
 
@@ -129,4 +145,10 @@ app.ticker.add((ticker) => {
   // Under the menus of the title there is no game that could stand still.
   sound.update(play.state, isPaused && play.state !== null, seconds);
   menus.update(device, seconds);
+  if (settings.quality === 'high' && !save.data.wasHinted && isSlow(isPaused ? null : play.scene, seconds)) {
+    save.change({ wasHinted: true });
+    slowHint.show();
+  }
+  // In a pause it stays, for that is where the settings are.
+  if (!isPaused) slowHint.update(seconds);
 });

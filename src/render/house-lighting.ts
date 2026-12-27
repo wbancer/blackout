@@ -155,13 +155,14 @@ export function createHouseLighting(renderer: Renderer, { def, layout, corridors
           g.visible = g.alpha > 0;
         });
       });
-      for (const glow of glows.children) glow.visible = false;
       let used = 0;
       for (const { kind, x, y } of houseGlows(state)) {
         const flicker = kind === 'spark' ? 0.85 + 0.15 * Math.sin(time * 43) * Math.sin(time * 29) : kind === 'chewing' ? 0.7 + 0.3 * Math.sin(time * 27) : 1;
         shineAt(used++, kind, x, y, flicker);
       }
       for (const { x, y, strength } of flashes) shineAt(used++, 'flash', x, y, strength);
+      // Not first all of them: Pixi would go through the whole map again at every change.
+      for (const glow of glows.children.slice(used)) glow.visible = false;
       map.update(camera.x, camera.y);
       bloom.halos.alpha = 1 - 0.75 * gloom;
       bloom.update(camera.x, camera.y);

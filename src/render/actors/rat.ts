@@ -1,7 +1,7 @@
 import type { Graphics } from 'pixi.js';
 import type { Vermin } from '../../sim/house/enemies/vermin';
 import { shade, traceArc } from '../paint';
-import { drawCrossedEye, inked, inkedLine, OUTLINE } from './parts';
+import { drawCrossedEye, drawLimb, inked, inkedLine, inkedRound, OUTLINE } from './parts';
 
 const FUR = 0xb07a4c;
 const FUR_DARK = shade(FUR, -0.32);
@@ -36,14 +36,14 @@ export function drawRat(g: Graphics, { x, y, facing, mode, phase }: Readonly<Ver
   const leg = (hip: number, turn: number, far: boolean) => {
     const foot = kicked ? hip * 1.6 : hip + turn * swing * 11;
     const lift = kicked ? 4 : -Math.max(0, turn * Math.cos(phase / STRIDE)) * 5;
-    inkedLine(g, () => g.moveTo(hip, -13 + bob).lineTo(foot - 1, -5 + lift), 4.5, far ? FUR_DARK : FUR);
+    drawLimb(g, [{ x: hip, y: -13 + bob }, { x: foot - 1, y: -5 + lift }], 4.5, far ? FUR_DARK : FUR);
     g.ellipse(foot + 3, -3.4 + lift, 6, 3.2).fill(far ? shade(PINK, -0.25) : PINK).stroke({ width: 1.8, color: OUTLINE });
   };
   leg(-24, 1, true);
   leg(9, -1, true);
 
   const body = () => g.ellipse(-12, -21 + bob, 28, 16);
-  inked(g, body, FUR);
+  inkedRound(g, body, FUR);
   g.ellipse(-11, -12.5 + bob, 22, 7).fill(FUR_DARK).ellipse(-8, -11.5 + bob, 17, 5).fill(BELLY);
   g.moveTo(-33, -29 + bob).quadraticCurveTo(-14, -41 + bob, 6, -31 + bob).stroke({ width: 2.4, color: FUR_LIGHT, cap: 'round' });
   leg(-15, -1, false);
@@ -61,7 +61,7 @@ export function drawRat(g: Graphics, { x, y, facing, mode, phase }: Readonly<Ver
 /** Seen from its neck. `bite`: how far its mouth is open. */
 function drawHead(g: Graphics, kicked: boolean, bite: number) {
   const ear = (x: number, y: number, far: boolean) => {
-    inked(g, () => g.circle(x, y, 8.5), far ? FUR_DARK : FUR);
+    inkedRound(g, () => g.circle(x, y, 8.5), far ? FUR_DARK : FUR);
     g.circle(x + 0.8, y + 0.8, 5.2).fill(far ? shade(PINK, -0.3) : PINK);
   };
   ear(-10, -14, true);

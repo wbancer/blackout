@@ -78,6 +78,8 @@ function cuesOf(event: GameEvent, stage: Stage, varied: () => number): Cue[] {
       return there('scrape', { pitch: varied() });
     case 'gateLocked':
       return there('locked');
+    case 'tvEscaped':
+      return [own('tvEscaped')];
     case 'sewerComplete':
       return [own('bell')];
     case 'eggLaid':

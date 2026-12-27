@@ -1,4 +1,5 @@
 import type { Graphics } from 'pixi.js';
+import type { Point } from './pose';
 
 export const OUTLINE = 0x15111f;
 const STAR = 0xffe066;
@@ -12,6 +13,34 @@ export function inked(g: Graphics, shape: () => void, color: number): void {
   shape();
   g.stroke(outline);
   shape();
+  g.fill(color);
+}
+
+/** The same for a shape without any corner, for a third of the time: in a stroke with round joins, each point of a curve becomes a fan of triangles. */
+export function inkedRound(g: Graphics, shape: () => void, color: number): void {
+  shape();
+  g.stroke({ ...outline, join: 'miter' }).fill(color);
+}
+
+/** A straight line with round ends, as a shape to be filled: as a stroke it would have several times as many corners. */
+function traceRod(g: Graphics, from: Point, to: Point, width: number): void {
+  const [dx, dy] = [to.x - from.x, to.y - from.y];
+  const length = Math.hypot(dx, dy);
+  const [cos, sin] = length > 0 ? [dx / length, dy / length] : [1, 0];
+  g.save().transform(cos, sin, -sin, cos, from.x, from.y);
+  g.roundRect(-width / 2, -width / 2, length + width, width, width / 2).restore();
+}
+
+/** Straight bones from joint to joint. */
+export function traceLimb(g: Graphics, joints: readonly Point[], width: number): void {
+  joints.slice(1).forEach((to, i) => traceRod(g, joints[i]!, to, width));
+}
+
+/** The same with the dark line around them. */
+export function drawLimb(g: Graphics, joints: readonly Point[], width: number, color: number): void {
+  traceLimb(g, joints, width + 2 * LINE);
+  g.fill(OUTLINE);
+  traceLimb(g, joints, width);
   g.fill(color);
 }
 

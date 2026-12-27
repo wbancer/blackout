@@ -92,6 +92,10 @@ export function createPlay(renderer: Renderer, save: SaveFile, readInput: () => 
     get state(): GameState | null {
       return game?.state ?? null;
     },
+    /** What is seen of it, or null: a new one for each place. */
+    get scene(): object | null {
+      return game?.scene ?? null;
+    },
     begin,
     /** Begins once more where the last game began. */
     again(seed: number) {

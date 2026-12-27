@@ -25,6 +25,8 @@ export function createEffects() {
   const shine = new Container();
   shine.addChild(new Graphics(bright.context));
   const pool = createPool(POOL);
+  /** Whether there are no particles in the picture. */
+  let isClear = true;
   let popups: { text: Text; x: number; y: number; age: number }[] = [];
   let zaps: { bolts: Graphics; halo: Graphics; body: Graphics; x: number; middle: number; age: number }[] = [];
 
@@ -40,6 +42,7 @@ export function createEffects() {
   }
 
   function show(p: Readonly<Particle>) {
+    isClear = false;
     const left = 1 - p.age / p.life;
     const g = p.hot ? bright : dull;
     const r = p.size * (0.4 + 0.6 * left);
@@ -108,8 +111,9 @@ export function createEffects() {
       zaps.push({ bolts, halo, body, x, middle: y - up, age: 0 });
     },
     update(seconds: number) {
-      dull.clear();
-      bright.clear();
+      // Nothing is touched while nothing flies about, which is most of the time.
+      if (!isClear) for (const g of [dull, bright]) g.clear();
+      isClear = true;
       pool.update(seconds, show);
 
       for (const p of popups) {

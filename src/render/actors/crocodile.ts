@@ -2,7 +2,7 @@ import type { Graphics } from 'pixi.js';
 import { CROC_H, CROC_LENGTH, type Crocodile } from '../../sim/sewer/crocodile';
 import { drawGlow, shade } from '../paint';
 import { EYE_X, EYE_Y, gape, NOSE, sideOf } from './crocodile-pose';
-import { inked, inkedLine, OUTLINE, outline } from './parts';
+import { drawLimb, inked, inkedRound, OUTLINE, outline } from './parts';
 
 const GREEN = 0x63c447;
 const DARK = shade(GREEN, -0.4);
@@ -48,8 +48,8 @@ function drawFromSide(g: Graphics, croc: Readonly<Crocodile>, time: number) {
   const leg = (hip: number, turn: number, color: number) => {
     const foot = hip + 5 + turn * swing * 9;
     const lift = -Math.max(0, turn * Math.cos(phase / STRIDE)) * 5 * Number(mode === 'walking');
-    inkedLine(g, () => g.moveTo(hip, -16).lineTo(foot - 5, -7 + lift), 9, color);
-    inked(g, () => g.roundRect(foot - 11, -8 + lift, 19, 6, 3), color);
+    drawLimb(g, [{ x: hip, y: -16 }, { x: foot - 5, y: -7 + lift }], 9, color);
+    inkedRound(g, () => g.roundRect(foot - 11, -8 + lift, 19, 6, 3), color);
     for (const dx of [2, 6]) g.rect(foot + dx - 0.6, -7 + lift, 1.2, 4.5);
     g.fill(shade(color, -0.4));
   };
@@ -126,11 +126,11 @@ function drawHead(g: Graphics, open: number) {
 
 /** Head on, in the middle of a turn: its mouth is open. */
 function drawFromFront(g: Graphics) {
-  for (const side of [-1, 1]) inked(g, () => g.roundRect(side * 21 - 9, -10, 18, 8, 4), DARK);
-  inked(g, () => g.ellipse(0, -21, 26, 18), DARK);
+  for (const side of [-1, 1]) inkedRound(g, () => g.roundRect(side * 21 - 9, -10, 18, 8, 4), DARK);
+  inkedRound(g, () => g.ellipse(0, -21, 26, 18), DARK);
   inked(g, () => g.poly([-5, -37, 0, -CROC_H - 3, 5, -37]), RIDGE);
-  for (const side of [-1, 1]) inked(g, () => g.ellipse(side * 10, -37, 8, 7), GREEN);
-  inked(g, () => g.roundRect(-19, -36, 38, 32, 13), GREEN);
+  for (const side of [-1, 1]) inkedRound(g, () => g.ellipse(side * 10, -37, 8, 7), GREEN);
+  inkedRound(g, () => g.roundRect(-19, -36, 38, 32, 13), GREEN);
   g.roundRect(-15, -34.5, 30, 3, 1.5).fill(LIGHT);
   g.circle(-5, -26, 1.9).circle(5, -26, 1.9).fill(OUTLINE);
   g.roundRect(-15.5, -21, 31, 15, 6).fill(THROAT).stroke({ width: 2, color: OUTLINE }).ellipse(0, -8.6, 9, 3).fill(MOUTH);

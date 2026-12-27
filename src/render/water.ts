@@ -10,6 +10,8 @@ const BOTTOM = SEWER_H + 10;
 const EDGE = 0xcfeaff;
 const EDGE_SHADE = 0x4f93d8;
 const FAR_WATER = 0x1c3c78;
+/** Nobody can tell more of them apart in the light on the water. */
+const SHADES = 20;
 let deep: FillGradient | undefined;
 
 /** Light that falls on the water from `x1` to `x2`. */
@@ -49,12 +51,17 @@ export function createWater() {
 
       reflections.clear();
       // The night, everywhere but faint.
-      for (const { x, y, w, strength } of brokenLight(cameraX - 900, cameraX + WORLD_W + 900, time * 0.7)) {
-        if (strength > 0.3 && x > cameraX - 40 && x < cameraX + WORLD_W + 40) reflections.rect(x - w * 0.6, y, w * 1.2, 1.8);
+      for (const { x, y, w, strength } of brokenLight(cameraX - 900, cameraX + WORLD_W + 900, time * 0.7, { from: cameraX - 40, to: cameraX + WORLD_W + 40 })) {
+        if (strength > 0.3) reflections.rect(x - w * 0.6, y, w * 1.2, 1.8);
       }
       reflections.fill({ color: 0x5f8fe0, alpha: 0.3 });
       for (const { x1, x2, color, strength } of lights) {
-        for (const dash of brokenLight(x1, x2, time)) reflections.roundRect(dash.x - dash.w / 2, dash.y, dash.w, 3.2, 1.6).fill({ color, alpha: strength * dash.strength });
+        // Those about as bright as each other in one go.
+        const dashes = brokenLight(x1, x2, time).map((dash) => ({ ...dash, shade: Math.round(dash.strength * SHADES) / SHADES }));
+        for (const shade of new Set(dashes.map((dash) => dash.shade))) {
+          for (const { x, y, w } of dashes.filter((dash) => dash.shade === shade)) reflections.roundRect(x - w / 2, y, w, 3.2, 1.6);
+          reflections.fill({ color, alpha: strength * shade });
+        }
       }
     },
   };

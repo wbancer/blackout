@@ -1,45 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { open, pass } from './game';
+import { isHeard, isSilent, level, SILENT, states, watch } from './loudspeakers';
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
-/** Keeps every context of the page, in the order in which they begin: first that of the game, then that of the menus. Each gets a meter at its end. */
-function watch() {
-  const contexts: { state: () => string; level: () => number }[] = [];
-  Object.assign(window, { contexts });
-  const { connect } = AudioNode.prototype as { connect(this: AudioNode, to: unknown, ...more: number[]): AudioNode };
-  AudioNode.prototype.connect = function (this: AudioNode, to: unknown, ...more: number[]) {
-    if (to instanceof AudioDestinationNode && this.context instanceof AudioContext) {
-      const { context } = this;
-      const meter = new AnalyserNode(context, { fftSize: 16384 });
-      connect.call(this, meter);
-      const samples = new Float32Array(meter.fftSize);
-      contexts.push({
-        state: () => context.state,
-        level() {
-          meter.getFloatTimeDomainData(samples);
-          return Math.sqrt(samples.reduce((sum, s) => sum + s * s, 0) / samples.length);
-        },
-      });
-    }
-    return connect.call(this, to, ...more);
-  } as AudioNode['connect'];
-}
-
-type Watched = Window & { contexts: { state(): string; level(): number }[] };
-const states = (page: Page) => page.evaluate(() => (window as unknown as Watched).contexts.map((c) => c.state()));
-const level = (page: Page, which: 0 | 1 = 0) => page.evaluate((i) => (window as unknown as Watched).contexts[i]!.level(), which);
 const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('blackout')!).settings);
 const press = async (page: Page, ...keys: string[]) => {
   for (const key of keys) await page.keyboard.press(key);
   await pass(page, 0.1);
 };
-
-const SILENT = 0.0001;
-/** The level after some more frames, as music begins with a frame. */
-const next = async (page: Page, which: 0 | 1) => (await pass(page, 0.1), level(page, which));
-const isHeard = (page: Page, which: 0 | 1 = 0) => expect.poll(() => next(page, which)).toBeGreaterThan(20 * SILENT);
-const isSilent = (page: Page, which: 0 | 1 = 0) => expect.poll(() => next(page, which)).toBeLessThan(SILENT);
 
 test('it is silent before the first key, in a pause, and when muted', async ({ page }) => {
   await page.addInitScript(watch);
@@ -93,5 +62,23 @@ test('the volumes change in the settings', async ({ page }) => {
   await press(page, 'ArrowRight', 'ArrowRight', 'ArrowUp', 'ArrowRight');
   expect(await saved(page)).toMatchObject({ sound: 8, music: 2 });
   await isHeard(page);
+  expect(errors).toEqual([]);
+});
+
+test('a new volume of the music is heard in a paused game, too, for a moment', async ({ page }) => {
+  await page.addInitScript(watch);
+  const errors = await open(page, '/');
+  await press(page, 'ArrowDown');
+  // It is the last piece to be ready.
+  await isHeard(page);
+  await press(page, 'ArrowUp', 'Space', 'Escape', 'ArrowDown', 'Enter', 'ArrowDown', 'ArrowDown', 'ArrowDown');
+  await isSilent(page, 1);
+  await press(page, 'ArrowRight');
+  // The tick of the menu is over long before.
+  await page.waitForTimeout(900);
+  expect(await level(page, 1)).toBeGreaterThan(20 * SILENT);
+  expect((await states(page))[0]).toBe('suspended');
+  await pass(page, 3);
+  await isSilent(page, 1);
   expect(errors).toEqual([]);
 });

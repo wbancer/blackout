@@ -10,7 +10,7 @@ const KEYS: Record<keyof Input, readonly string[]> = {
   wire: ['ShiftLeft', 'ShiftRight', 'KeyX'],
 };
 
-const GAME_KEYS = new Set(Object.values(KEYS).flat());
+const ACTIONS = new Map((Object.keys(KEYS) as (keyof Input)[]).flatMap((action) => KEYS[action].map((code) => [code, action] as const)));
 
 const COMMANDS = new Map<string, Command>([
   ...(['left', 'right', 'up', 'down'] as const).flatMap((direction) => KEYS[direction].map((code) => [code, direction] as const)),
@@ -45,14 +45,16 @@ export function attachKeyboard(target: EventTarget, listener: Listener): () => I
     const { type, code, repeat, ctrlKey, metaKey, altKey } = event as KeyboardEvent;
     const isShortcut = type === 'keydown' && (ctrlKey || metaKey || altKey);
     const command = isShortcut ? undefined : commandFromKey(code);
-    if (!GAME_KEYS.has(code) && !command) return;
+    const action = ACTIONS.get(code);
+    if (!action && !command) return;
     event.preventDefault();
     if (type === 'keyup') {
       held.delete(code);
+      if (action && !inputFromKeys(held)[action]) listener.letGo?.(action);
       if (command) listener.release(command);
       return;
     }
-    if (GAME_KEYS.has(code)) {
+    if (action) {
       held.add(code);
       tapped.add(code);
     }

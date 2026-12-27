@@ -1,10 +1,10 @@
-import { Graphics } from 'pixi.js';
 import { RESPAWN_SECONDS, type Placed } from '../sim/life';
 import type { Player } from '../sim/player';
 import { floorsAt } from '../sim/terrain';
 import { drawLeftovers, drawPlayer } from './actors/player';
 import { createPoser } from './actors/pose';
 import { ZAP_SECONDS } from './effects';
+import { createMoving } from './paint';
 
 /** Length of one blink of a protected player. */
 const BLINK_SECONDS = 0.2;
@@ -14,7 +14,7 @@ const SLUMP = 0.1;
 
 /** Picture of the player in any level. `lamp`: he wears the headlamp. */
 export function createPlayerView(lamp = false) {
-  const view = new Graphics();
+  const view = createMoving();
   const poser = createPoser();
   return {
     view,

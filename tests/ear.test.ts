@@ -159,6 +159,7 @@ describe('events', () => {
     [{ type: 'webTorn', ...at }, ['tear']],
     [{ type: 'tvAwake', ...at }, ['tvAwake']],
     [{ type: 'tvCaught', ...at }, ['tvCaught']],
+    [{ type: 'tvEscaped' }, ['tvEscaped']],
     [{ type: 'bulbCaught', ...at }, ['bulbCaught']],
     [{ type: 'wallFound', wall: 1, ...at }, ['scrape']],
     [{ type: 'gateLocked', number: 3, ...at }, ['locked']],
@@ -171,7 +172,6 @@ describe('events', () => {
     [{ type: 'houseComplete', charge: 5000 }, []],
     [{ type: 'gameOver' }, []],
     [{ type: 'ratFell', ...at }, []],
-    [{ type: 'tvEscaped' }, []],
     [{ type: 'respawned' }, []],
   ])('$type gives its sound', (event, sounds) => {
     const cues = heard(event);

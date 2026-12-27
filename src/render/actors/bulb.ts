@@ -1,7 +1,7 @@
 import type { Graphics } from 'pixi.js';
 import type { Bulb } from '../../sim/sewer/bulb';
 import { AMBER, drawGlow, shade, traceArc } from '../paint';
-import { inked, OUTLINE } from './parts';
+import { inked, inkedRound, OUTLINE } from './parts';
 
 const GLASS = 0xfff3b8;
 const HOT = 0xffffff;
@@ -32,7 +32,7 @@ export function drawBulb(g: Graphics, { x, y, timer }: Readonly<Bulb>, time: num
   traceArc(g, 0, -30, 15.4, -0.6, 0.9).stroke({ width: 3, color: shade(GLASS, -0.22), cap: 'round' });
   g.moveTo(-4, -11).lineTo(-7, -28).lineTo(-2.5, -23).lineTo(0, -29).lineTo(2.5, -23).lineTo(7, -28).lineTo(4, -11).stroke({ width: 2, color: AMBER, join: 'round' });
   g.ellipse(-8, -37, 4, 6).fill({ color: HOT, alpha: 0.9 });
-  inked(g, () => g.roundRect(-7, -10, 14, 8, 2), METAL);
+  inkedRound(g, () => g.roundRect(-7, -10, 14, 8, 2), METAL);
   g.moveTo(-8, -7).lineTo(8, -8.5).stroke({ width: 1.8, color: OUTLINE });
   g.roundRect(-4, -2, 8, 3.5, 1.5).fill(OUTLINE);
 }

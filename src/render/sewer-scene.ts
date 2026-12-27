@@ -4,7 +4,7 @@ import { pointsFor, type GameEvent } from '../sim/game';
 import type { HouseDef } from '../sim/house/def';
 import { RESPAWN_SECONDS } from '../sim/life';
 import { PLAYER_H } from '../sim/player';
-import { isOver } from '../sim/sewer/crocodile';
+import { CROC_LENGTH, isOver } from '../sim/sewer/crocodile';
 import { isEggLit, type Egg } from '../sim/sewer/egg';
 import { lampLight, type Light } from '../sim/sewer/lamp';
 import { HATCH_Y, SEWER_H, STREET_Y, tierFloor, TIERS, WATER_Y } from '../sim/sewer/layout';
@@ -18,11 +18,11 @@ import { drawDrowned } from './actors/player';
 import { bobbing, drawFerryRope, drawRaft, drawRaftLights, lanternOf } from './actors/raft';
 import { createAir } from './air';
 import { BAR_H } from './bar';
-import { createCamera, createSideCamera } from './camera';
+import { createCamera, createSideCamera, inView } from './camera';
 import { createEffects, type Effects } from './effects';
 import type { Quality } from './light-map';
 import { createMotion } from './motion';
-import { ALARM, AMBER, createText, drawGlow, LIVE_GREEN } from './paint';
+import { ALARM, AMBER, createStill, createText, drawGlow, LIVE_GREEN } from './paint';
 import { createPlayerView } from './player-view';
 import type { Scene } from './scene';
 import { createTunnel, PIECE_W } from './sewer';
@@ -40,6 +40,8 @@ import { wave } from './waves';
 const BEYOND = 70;
 /** What stands in a piece of the sewer may reach so far into the next ones. */
 const OVERLAP = 390;
+/** Nothing that moves is larger, seen from its middle. */
+const REACH = CROC_LENGTH;
 /** Half a ladder does as well. */
 const ENDS = 30;
 const BRICK_DUST = 0xe0a184;
@@ -71,13 +73,11 @@ export function createScenery(layout: SewerState['layout'], houses: readonly Hou
     parts.push({ views: [view, shine], left: h.x - 330, right: h.x + 480 });
     return view;
   });
-  const view = new Container();
-  view.addChild(backs, fronts, streets, ...buildings);
   return {
-    view,
+    view: createStill(backs, fronts, streets, ...buildings),
     /** What one can stand on or hold on to: it stands out more. */
-    solids,
-    shining,
+    solids: createStill(solids),
+    shining: createStill(shining),
     showFrom(cameraX: number) {
       for (const { views, left, right } of parts) for (const part of views) part.visible = right > cameraX && left < cameraX + WORLD_W;
     },
@@ -94,6 +94,7 @@ export function createSewerScene(state: SewerState, houses: readonly HouseDef[],
   const wallViews = walls.map(() => null as WallView | null);
   const water = createWater();
   const [rope, raft, raftLights, drowned] = [new Graphics(), new Graphics(), new Graphics(), new Graphics()];
+  if (state.raft) drawRaft(raft);
   const player = createPlayerView(true);
   let light: Light | null = null;
   const eggs = createPictures<Egg>((g, egg, t) => drawEgg(g, egg, t, light !== null && isEggLit(light, egg)));
@@ -143,7 +144,7 @@ export function createSewerScene(state: SewerState, houses: readonly HouseDef[],
     if (!state.raft || !crossing) return null;
     const shown = motion.at(state.raft, alpha);
     drawFerryRope(rope, crossing, shown, time);
-    drawRaft(raft, shown, time);
+    raft.position.set(shown.x, shown.y + bobbing(time));
     drawRaftLights(raftLights, shown, time);
     return lanternOf(shown, time);
   }
@@ -181,15 +182,16 @@ export function createSewerScene(state: SewerState, houses: readonly HouseDef[],
       sky.scroll(side.x);
       scenery.showFrom(side.x);
 
+      const isSeen = (thing: { x: number; y: number }) => inView({ x: side.x, y: camera.y }, thing, REACH);
       light = lampLight(shown, state.layout, state.charge);
       showWalls(seconds);
-      eggs.update(state.eggs, motion, alpha, time);
-      sheens.update(state.eggs, motion, alpha, time);
-      crocodiles.update(state.crocodiles, motion, alpha, time);
-      crocodileEyes.update(state.crocodiles, motion, alpha, time);
-      creatures.update(state.creatures, motion, alpha, time);
-      creatureEyes.update(state.creatures, motion, alpha, time);
-      bulbs.update(state.bulbs, motion, alpha, time);
+      eggs.update(state.eggs, motion, alpha, time, isSeen);
+      sheens.update(state.eggs, motion, alpha, time, isSeen);
+      crocodiles.update(state.crocodiles, motion, alpha, time, isSeen);
+      crocodileEyes.update(state.crocodiles, motion, alpha, time, isSeen);
+      creatures.update(state.creatures, motion, alpha, time, isSeen);
+      creatureEyes.update(state.creatures, motion, alpha, time, isSeen);
+      bulbs.update(state.bulbs, motion, alpha, time, isSeen);
       const lantern = showRaft(alpha);
       water.update(side.x, time, reflections(lantern));
       player.update(state, shown, seconds);

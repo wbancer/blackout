@@ -24,6 +24,7 @@ Details behind "Sound" in [SPEC.md](SPEC.md). All of this is [D]. All sounds are
 | Stomp, kick, bounce off a crocodile | rubbery thump, slap, spring |
 | Bat grabs, drops; web tangles, tears | flutter and squeak; dull threads, a rip |
 | TV wakes, is caught; bulb; life won | cheerful jingle of static and tone |
+| TV gets away | two falling notes of the same small machine and a third that sinks |
 | Exit open; way out locked; right house | hatch and rising tone; dull rattle; bell |
 | Wall found, egg laid, hatched, creature | stone scrape; plop; crack; hiss |
 | Death | falling tone, by cause: thud, bite, splash, zap, dying lamp |
@@ -41,7 +42,7 @@ Details behind "Sound" in [SPEC.md](SPEC.md). All of this is [D]. All sounds are
 ## Handling
 - Browsers allow sound only after a key or click. Until then all is silent, and no sound is kept for later.
 - M mutes everywhere. Settings: Sound and Music, 0 to 10 each, at first 7 and 6; stored with the other settings, muting too.
-- In a pause and in a hidden tab all is silent; menus still tick.
+- In a pause and in a hidden tab all is silent; menus still tick, and a new volume of the music is heard for a moment.
 - Without WebAudio the game runs as before.
 
 ## Structure
@@ -55,11 +56,11 @@ Details behind "Sound" in [SPEC.md](SPEC.md). All of this is [D]. All sounds are
 ## Settled in slice B [D]
 - **Key and tempo:** everything belongs to D. The title is in D minor at 125 beats a minute: 16 bars, 30.72 s, form A A' B A''. A beat is as long as a house of the ending takes to light up. The ending is the same tune in D major, after eight notes for the first eight houses, and closes with a long chord.
 - **Corridor live:** the chords D, E minor, F sharp minor, G, A and D in a rising row. A house with fewer corridors begins further up, so that each ends with the last chord. The hatch opens 1.7 s later, so as not to spoil it.
-- **Rendered beforehand:** every sound and tune is rendered once at the start into memory (about 1.5 s of work beside the title, 57 MB) and then only played. What lasts and the title are loops without a seam.
-- **Two outputs:** one for the game, which stands still in a pause and goes on where it was, and one for the ticks of the menus.
+- **Rendered beforehand:** every sound and tune is rendered once at the start into memory (about 3 s beside the title, in slices so short that nothing stands still, 57 MB) and then only played. What lasts and the title are loops without a seam.
+- **Two outputs:** one for the game, which stands still in a pause and goes on where it was, and one for the menus: their ticks and, if Music is changed in a pause, the first 2.5 s of the tune of the title.
 - **Where:** what happens elsewhere gets quieter with the distance, but never below 30 % where it matters. What lasts is heard up to about half the screen away, through a floor much less. Of several of a kind, only the nearest is heard.
 - **Music** starts at the right place if it comes late, except for the title. The hum of the house goes on under "House complete".
 - **Also heard** while they last: vermin that walks close by or chews, crocodiles, and the creature of the egg (the wings of the bat, faster).
-- **Silent:** a TV that gets away and a rat that falls; neither asks for anything.
+- **Silent:** a rat that falls; it asks for nothing.
 - **Muting** shows a small crossed-out loudspeaker at the bottom right. It is stored; changing a volume ends it.
 - **Volumes:** the loudness goes with the power 1.5 of the setting.

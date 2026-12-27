@@ -44,8 +44,10 @@ A person of our own, who must not remind of a known game figure: yellow hard hat
 
 ## Cost
 - 60 frames per second at 4K on an ordinary graphics card is the goal. Static parts are drawn once, moving parts stay small, and there are two small textures per scene at most.
-- `?quality=low` leaves out the bloom and halves the light map. (It becomes a setting in step 8.)
+- Graphics: Low, or `?quality=low`, leaves out the bloom, halves the light map and limits the pixels of the canvas to those of 1920x1080.
 - Measured on this machine (software rendering), a frame at 1920x1080 may take at most 1.3 times as long as before the change.
+
+The figures below are of their time. What a frame costs since step 9 stands in [POLISH.md](POLISH.md).
 
 Measured after slice A, on 8 cores in software rendering, both versions in turn on the same page size (median of 21 frames, 9 for the ending):
 

@@ -11,6 +11,15 @@ const clamp = (value: number, min: number, max: number) => Math.min(Math.max(val
 /** Share of the way covered in so many seconds when closing in with the given stiffness. */
 const progress = (stiffness: number, seconds: number) => 1 - Math.exp(-stiffness * seconds);
 
+interface Place {
+  x: number;
+  y: number;
+}
+
+/** Whether something at a place, which reaches so far around it, is seen on a screen with its upper left corner at `camera`. */
+export const inView = (camera: Place, { x, y }: Place, reach: number): boolean =>
+  x > camera.x - reach && x < camera.x + WORLD_W + reach && y > camera.y - reach && y < camera.y + WORLD_H + reach;
+
 /** Vertical camera. `y` is the level height shown at the top of the screen: `top` at the least. */
 export function createCamera(levelHeight: number, targetY: number, top = 0) {
   const bottom = levelHeight - WORLD_H;

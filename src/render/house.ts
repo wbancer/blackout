@@ -7,7 +7,7 @@ import { drawCorridor, drawCurrent, drawLivePlugs, drawPulse, HALO_STROKES, LIVE
 import { PULSE_SECONDS, swayAt } from './going-live';
 import type { RoomLight } from './house-lights';
 import type { HouseLook } from './house-look';
-import { ALARM, AMBER, createText, LIVE_GREEN, shade } from './paint';
+import { ALARM, AMBER, createStill, createText, LIVE_GREEN, shade } from './paint';
 import { createRoof } from './roof';
 import { createRoomView } from './room';
 import { drawEdges, drawGround, drawLadders, drawMains, drawShell, MAINS_HALO, traceMains } from './shell';
@@ -43,11 +43,9 @@ export function createHouseView({ def, layout }: HouseState, look: HouseLook) {
   const hatchHalo = new Graphics().rect(HATCH.x - HATCH.halfW, ground, 2 * HATCH.halfW, 14).fill(LIVE_GREEN);
 
   const scenery = new Container();
-  scenery.addChild(surroundings, roof.view, shell, ...rooms.map((r) => r.view));
-  const wiring = new Container();
-  wiring.addChild(edges, mains, ...corridors.map((c) => c.view), hatch);
-  const shine = new Container();
-  shine.addChild(mainsHalo, ...corridors.map((c) => c.halo), ...rooms.map((r) => r.shine), hatchHalo);
+  scenery.addChild(createStill(surroundings, roof.view, shell, ...rooms.map((r) => r.view)), ...rooms.map((r) => r.running));
+  const wiring = createStill(edges, mains, ...corridors.map((c) => c.view), hatch);
+  const shine = createStill(mainsHalo, ...corridors.map((c) => c.halo), ...rooms.map((r) => r.shine), hatchHalo);
   const hatchLabel = createText({ fontSize: 24, fontWeight: 'bold', fill: LIVE_GREEN });
   hatchLabel.text = '▼ Open hatch: press Down';
   hatchLabel.anchor.set(0.5, 0);
@@ -78,7 +76,7 @@ export function createHouseView({ def, layout }: HouseState, look: HouseLook) {
       });
       rooms.forEach((room, i) => {
         const { y, h } = layout.rooms[i]!;
-        room.view.visible = room.shine.visible = isSeen(y, y + h);
+        room.view.visible = room.running.visible = room.shine.visible = isSeen(y, y + h);
         if (!room.view.visible) return;
         const age = ages[Math.floor(i / layout.columns)] ?? 0;
         room.update(lights[i]!, swayAt(Math.max(0, age - PULSE_SECONDS)), time);

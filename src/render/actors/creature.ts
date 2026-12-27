@@ -2,7 +2,7 @@ import type { Graphics } from 'pixi.js';
 import { WARNING_SECONDS, type Creature } from '../../sim/sewer/creature';
 import { drawGlow, shade } from '../paint';
 import { CREATURE_EYE } from './creature-pose';
-import { inked, inkedLine, OUTLINE } from './parts';
+import { inked, inkedLine, inkedRound, OUTLINE } from './parts';
 
 const SKIN = 0xb2dc46;
 const SKIN_DARK = shade(SKIN, -0.36);
@@ -30,7 +30,7 @@ export function drawCreature(g: Graphics, { x, y, facing, mode, timer }: Readonl
   inked(g, () => g.moveTo(-10, -14).quadraticCurveTo(-24, -9, -36, -13 + lash).quadraticCurveTo(-24, -3, -8, -4).closePath(), SKIN);
   inked(g, () => g.poly([-35, -13 + lash, -43, -19 + lash, -42, -8 + lash]), WING);
   inkedLine(g, () => [-4, 5].forEach((foot) => g.moveTo(foot, -4).lineTo(foot - 6, 0)), 1.8, SKIN_DARK);
-  inked(g, () => g.ellipse(0, -10, 14, 9), SKIN);
+  inkedRound(g, () => g.ellipse(0, -10, 14, 9), SKIN);
   g.ellipse(-1, -6.5, 11, 4.5).fill(SKIN_DARK).ellipse(3, -6, 8.5, 3.6).fill(BELLY);
 
   // Head with an open snout full of teeth: a crocodile yet to grow.
