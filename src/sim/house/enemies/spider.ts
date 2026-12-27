@@ -16,8 +16,8 @@ export const WARN_SECONDS = 0.6;
 export const WAIT_SECONDS = 1;
 const LOWER_SPEED = 260;
 const CLIMB_SPEED = 130;
-/** It comes down only so far from a gap, and from the mains where the player lands. */
-const DROP_MARGIN = 100;
+/** It comes down only so far from a gap and from the outer walls: clear of anyone who lands there from a ladder. */
+const DROP_MARGIN = 145;
 
 /** Height of its lowest edge when it hangs on the ceiling. */
 export const spiderTop = (corridor: number): number => corridorFloor(corridor) - CORRIDOR_H + VERMIN.spider.h;

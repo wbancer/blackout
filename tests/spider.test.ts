@@ -9,7 +9,7 @@ import type { HouseState } from '../src/sim/house/step';
 import { PULLS_TO_TEAR, spinWeb, webHolding, WEBS_PER_CORRIDOR } from '../src/sim/house/web';
 import { connect } from '../src/sim/house/wiring';
 import { PROTECTION_SECONDS, RESPAWN_SECONDS } from '../src/sim/life';
-import { createPlayer } from '../src/sim/player';
+import { createPlayer, PLAYER_HALF_W } from '../src/sim/player';
 import { createRng } from '../src/sim/rng';
 import type { Input } from '../src/sim/types';
 import { complete, of, oneColumn, run, standAt, tap, twoColumns, types } from './house';
@@ -109,7 +109,7 @@ describe('spider on its thread', () => {
   });
 
   it('comes down again after 4 to 7 s, the first time after 7 s', () => {
-    const { state, enemy } = scene(900);
+    const { state, enemy } = scene(800);
     enemy.dropIn = 7;
     const rng = createRng(3);
     const starts: number[] = [];
@@ -172,11 +172,27 @@ describe('spider on its thread', () => {
       expect(spots.size).toBeGreaterThan(5);
       const [left, right] = x < 960 ? [HOUSE_LEFT, GAP_LEFT] : [GAP_RIGHT, HOUSE_RIGHT];
       for (const spot of spots) {
-        expect(spot).toBeGreaterThanOrEqual(left + 100);
-        expect(spot).toBeLessThanOrEqual(right - 100);
+        expect(spot).toBeGreaterThanOrEqual(left + 145);
+        expect(spot).toBeLessThanOrEqual(right - 145);
       }
     }
   });
+});
+
+it.each([[240, 'right'], [1680, 'left']] as const)('never hangs where a jump from the ladder at %i lands', (ladder, inward) => {
+  const landings = Array.from({ length: 37 }, (_, i) => {
+    const state = standAt(oneColumn(), 2, 100);
+    Object.assign(state.player, { x: ladder, y: FLOOR + 80 - 5 * i, mode: 'ladder' });
+    run(state, { jump: true, [inward]: true }, 2, () => state.player.mode === 'ground');
+    expect(state.player.y).toBe(FLOOR);
+    return state.player.x;
+  });
+  for (let x = VERMIN.spider.mainMargin + 400; x <= 1520 - VERMIN.spider.mainMargin; x += 5) {
+    const { state, enemy } = dropping(x);
+    tap(state, {});
+    if (enemy.mode !== 'trembling') continue;
+    for (const landing of landings) expect(Math.abs(landing - enemy.x), `${x}`).toBeGreaterThanOrEqual(VERMIN.spider.halfW + PLAYER_HALF_W);
+  }
 });
 
 describe('spider in a live corridor', () => {

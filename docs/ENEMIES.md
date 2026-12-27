@@ -33,7 +33,7 @@ Speed 230, wavy flight. The first one comes after 10 s, so that the start of a h
 ## Spider
 Speed 80 on the ceiling. Kills on touch. [S]
 - Up there it is no danger to someone who walks below, only to someone who jumps. Its thread is harmless. [D]
-- Every 4-7 s (the first time after 7 s) it lowers itself on a thread to the floor, waits 1 s and climbs back. The thread trembles for 0.6 s first as a warning. It never comes down within 100 of a gap or of the outer wall, where the player lands. [D]
+- Every 4-7 s (the first time after 7 s) it lowers itself on a thread to the floor, waits 1 s and climbs back. The thread trembles for 0.6 s first as a warning. It never comes down within 145 of a gap or of the outer wall, so that it is clear of anyone who lands there from a ladder. [D]
 - Leaves a nearly invisible web on the floor where it came down (at most 3 per corridor). [S] A web holds the player until he has pressed left/right alternately 4 times; the key he walked in with does not count. He can still connect sockets in reach and duck. A rat or the bat can take him out of it, and webs at the spot of a respawn vanish. [D]
 - Dies on live wire only: the first live appliance branch, or a main. If it is on its thread when the corridor goes live, it climbs up first. [S]
 
