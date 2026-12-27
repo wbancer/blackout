@@ -1,0 +1,11 @@
+{
+  // The game on Cloudflare: only files, no script. See "npm run deploy".
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "blackout",
+  "compatibility_date": "2026-12-27",
+  "assets": { "directory": "dist" },
+  "routes": [{ "pattern": "blackoutgame.dev", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "send_metrics": false
+}

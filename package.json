@@ -11,8 +11,8 @@
     "difficulty": "vitest run --config vitest.difficulty.ts",
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test",
-    "deploy": "npm run build && rsync -a --delete dist/ /srv/blackout/",
-    "e2e:browsers": "playwright test --config playwright.browsers.config.ts"
+    "e2e:browsers": "playwright test --config playwright.browsers.config.ts",
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "pixi.js": "^8.24.0"
@@ -21,6 +21,7 @@
     "@playwright/test": "^1.66.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
   }
 }
