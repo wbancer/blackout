@@ -1,7 +1,7 @@
 {
   "name": "blackout",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A browser game in the spirit of Electrician (1984): wire up dark houses and find your way through the sewer",
   "license": "MIT",
   "homepage": "https://blackoutgame.dev",
