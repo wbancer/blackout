@@ -4,7 +4,7 @@ import type { Command } from './input/repeat';
 import { createMenuView } from './render/menu-view';
 import type { SaveFile } from './save';
 import type { GameState } from './sim/game';
-import { entryAt } from './ui/menu-layout';
+import { arrowAt, entryAt } from './ui/menu-layout';
 import { entriesOf, isPausedByItself, MENUS, point, press, pressInGame, type Action, type Facts, type Menu } from './ui/menu';
 import type { Device } from './ui/words';
 
@@ -53,6 +53,13 @@ export function createMenus(menu: Menu, { save, facts, status, act, tick, turned
     return menu.at(-1)!.chosen === index;
   }
 
+  function click(x: number, y: number) {
+    if (!pointAt(x, y)) return;
+    const top = menu.at(-1)!;
+    const { turn } = entriesOf(top, facts())[top.chosen]!;
+    command((turn && arrowAt(top.screen, x)) ?? 'confirm');
+  }
+
   return {
     view: picture.view as Container,
     get menu(): Menu {
@@ -60,7 +67,7 @@ export function createMenus(menu: Menu, { save, facts, status, act, tick, turned
     },
     command,
     pointAt,
-    click: (x: number, y: number) => void (pointAt(x, y) && command('confirm')),
+    click,
     /** The player turns away from the game. */
     interrupt: () => void (isPausedByItself(menu, status()) && show(MENUS.pause)),
     update: (device: Device, seconds: number) => picture.update(menu, facts(), device, save.data.scores, seconds),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WORLD_H, WORLD_W } from '../src/sim/constants';
-import { boxOf, COLUMNS, entryAt } from '../src/ui/menu-layout';
+import { arrowAt, boxOf, COLUMNS, entryAt } from '../src/ui/menu-layout';
 import type { ScreenName } from '../src/ui/menu';
 
 const MOST: Record<ScreenName, number> = { title: 5, houses: 9, help: 2, scores: 1, settings: 6, pause: 4 };
@@ -28,4 +28,11 @@ describe.each(Object.keys(COLUMNS) as ScreenName[])('the entries of %s', (screen
     const last = boxOf(screen, MOST[screen] - 1);
     expect(entryAt(screen, MOST[screen], last.x + 5, last.y + last.h + 5)).toBeNull();
   });
+});
+
+it('has an arrow on each side of a value, and none at its name', () => {
+  const { x, w } = boxOf('settings', 2);
+  expect(arrowAt('settings', x + w - 14)).toBe('right');
+  for (const fromRight of [135, 168]) expect(arrowAt('settings', x + w - fromRight)).toBe('left');
+  expect(arrowAt('settings', x + 60)).toBeNull();
 });

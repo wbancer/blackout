@@ -126,6 +126,31 @@ test('settings take effect in a paused game and are there again after a reload',
   expect(errors).toEqual([]);
 });
 
+test('a click on the arrows beside a volume turns it down and up', async ({ page }) => {
+  const errors = await open(page, '/');
+  await press(page, 'ArrowUp', 'Enter');
+  expect(await menu(page)).toBe('settings 0');
+  const { x, y, w, h } = boxOf('settings', 2);
+  const clickAt = async (fromRight: number, times = 1) => {
+    for (let i = 0; i < times; i++) await page.mouse.click(x + w - fromRight, y + h / 2);
+    await pass(page, FRAME);
+    return (await saved(page)).settings.sound;
+  };
+  // Where the arrows are seen beside one digit. Beside "10" the left one stands farther left.
+  const [LEFT, RIGHT, LEFT_OF_10] = [135, 14, 168];
+  await page.mouse.move(x + w - LEFT, y + h / 2);
+  await pass(page, FRAME);
+  await page.screenshot({ path: 'test-results/shots/112-arrows.png' });
+  expect(await clickAt(LEFT)).toBe(6);
+  expect(await clickAt(RIGHT)).toBe(7);
+  // Not past the ends.
+  expect(await clickAt(RIGHT, 5)).toBe(10);
+  await page.screenshot({ path: 'test-results/shots/113-arrows-10.png' });
+  expect(await clickAt(LEFT_OF_10)).toBe(9);
+  expect(await clickAt(LEFT, 11)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
 test('the mouse starts from a house that was reached, and scores are kept', async ({ page }) => {
   await page.addInitScript(() => {
     if (!localStorage.blackout) localStorage.blackout = JSON.stringify({ version: 1, reached: 4 });

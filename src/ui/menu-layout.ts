@@ -43,3 +43,12 @@ export function entryAt(screen: ScreenName, count: number, x: number, y: number)
   const index = Math.floor((y - box.y) / box.h);
   return x >= box.x && x <= box.x + box.w && index >= 0 && index < count ? index : null;
 }
+
+/** Beside the right edge of a column: how far the arrows around a value reach, and where its middle is. */
+const ARROWS = { reach: 200, middle: 82 };
+
+/** The arrow at a place in the line of a value, if there is one. Each one goes as far as the middle of the value. */
+export function arrowAt(screen: ScreenName, x: number): 'left' | 'right' | null {
+  const fromRight = COLUMNS[screen].x + COLUMNS[screen].w - x;
+  return fromRight > ARROWS.reach ? null : fromRight > ARROWS.middle ? 'left' : 'right';
+}

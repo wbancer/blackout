@@ -29,7 +29,7 @@ Title ─ Play ─────────────► game ─ Esc / Start �
 
 ## Handling
 - Up/Down choose (from the last to the first and back), Left/Right change a value, Space or Enter confirm, Esc goes back. W A S D as well. Holding a direction repeats after 0.4 s, then every 0.12 s.
-- The mouse works too: pointing chooses, a click confirms, a click on a value changes it. The pointer is hidden while the game is being played and shown in menus once it moves.
+- The mouse works too: pointing chooses, a click confirms, a click on a value changes it, and the arrows beside a volume turn it down and up. The pointer is hidden while the game is being played and shown in menus once it moves.
 - What is held when a menu closes does not count in the game until it has been let go. So the Space that starts the game is no jump.
 - F switches full screen everywhere, M mutes (see [SOUND.md](SOUND.md)).
 
@@ -42,7 +42,7 @@ Title ─ Play ─────────────► game ─ Esc / Start �
 | Music | 0 to 10 | 6 |
 | Full screen | On, Off | as it is; not stored |
 
-They take effect at once, also in a game that is paused. `?quality=low` in the address goes before the setting, and is not stored. Low leaves out the glow of the brightest places, halves the light map, and gives the canvas at most as many pixels as 1920x1080 has, which the browser enlarges. A click on a volume makes it one louder, and after 10 silent. Changing one of them ends the muting.
+They take effect at once, also in a game that is paused. `?quality=low` in the address goes before the setting, and is not stored. Low leaves out the glow of the brightest places, halves the light map, and gives the canvas at most as many pixels as 1920x1080 has, which the browser enlarges. A click on the name of a volume, or Enter, makes it one louder, and after 10 silent. Changing one of them ends the muting.
 
 ## Saves
 - In the browser (`localStorage`), one entry `blackout` with a version number: settings, the furthest house reached, the high scores, and whether the hint about slow graphics was shown (see [POLISH.md](POLISH.md)).

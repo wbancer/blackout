@@ -91,7 +91,7 @@ export function entriesOf({ screen, page }: Screen, { settings, isFullscreen, re
       const volume = (label: string, name: 'sound' | 'music'): Entry => ({
         label,
         value: String(settings[name]),
-        // For the mouse, which knows only one way.
+        // Also for a click beside the arrows.
         confirm: set({ [name]: (settings[name] + 1) % (MOST_VOLUME + 1), muted: false }),
         turn(menu, step) {
           const next = settings[name] + step;

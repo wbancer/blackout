@@ -54,7 +54,8 @@ Script time per frame in Chromium, 200 frames, a canvas of 640x360 (a large one 
 - **Start** of the built game on the development machine: the title is seen 0.1 to 0.3 s after the last file is there. While the sounds are made nothing stands still for 100 ms any more (before: twice for 80 to 230 ms); they are rendered in slices one after the other, which takes 3 s instead of 2. On the first visit the title itself takes one stretch of 0.2 s.
 
 **Browsers.** `npm run e2e:browsers` checks the others in 15 s; it is not part of `npm run e2e`. See `playwright.browsers.config.ts`.
-- Chromium: the whole suite. Edge is the same inside, but was not started.
+- Chromium: the whole suite.
+- Edge 159 under Linux, with software rendering: the tests of the menus and the sound, and the short test. Not checked under Windows.
 - Chromium under Ubuntu, on the computer of a player: long triangles flickered all over the picture. It stopped once shapes got new storage at every upload instead of being written into that of the frame before; see `src/render/fresh-uploads.ts`. It never happened on the development machine, where `e2e/uploads.spec.ts` only checks how they are uploaded.
 - Firefox 162: title, house, sewer, sound, pause and saving work, and it looks the same. `?fps` showed about 6 ms of script in house 5, where Chromium showed 3 to 4 in house 1: probably slower, but not compared in the same scene. It names only the family of the graphics card. Under Linux it has WebGL only in a window, so the test needs `--headed` there.
 - **Safari: not checked.** WebKit of Playwright does not start on the development machine, because system libraries are missing (`npx playwright install-deps webkit` gets them). The test for it is there: `-- --project webkit`.
