@@ -28,8 +28,9 @@ test('it is silent before the first key, in a pause, and when muted', async ({ p
   await press(page, 'Escape');
   await expect.poll(() => states(page)).toEqual(['suspended', 'running']);
   await isSilent(page, 1);
-  await press(page, 'ArrowDown');
-  await isHeard(page, 1);
+  // Over so soon that drawing first may take longer than it lasts.
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(() => level(page, 1)).toBeGreaterThan(20 * SILENT);
   await press(page, 'Escape');
   await expect.poll(() => states(page)).toEqual(['running', 'running']);
   await isHeard(page);

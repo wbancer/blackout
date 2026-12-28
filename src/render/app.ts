@@ -1,6 +1,7 @@
-import { Application, Container } from 'pixi.js';
+import { Application, Container, type WebGLRenderer } from 'pixi.js';
 import { WORLD_H, WORLD_W } from '../sim/constants';
 import { fitWorld, resolutionFor } from './fit';
+import { uploadFresh } from './fresh-uploads';
 import type { Quality } from './light-map';
 
 /** Creates the renderer and `world`, a container measured in world units, which fills the canvas. `use` changes how many pixels it has. */
@@ -14,6 +15,7 @@ export async function createApp(quality: Quality): Promise<{ app: Application; w
     height: window.innerHeight,
     resolution: window.devicePixelRatio,
   });
+  uploadFresh((app.renderer as WebGLRenderer).gl as WebGL2RenderingContext);
   document.body.append(app.canvas);
 
   const world = new Container();
