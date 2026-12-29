@@ -22,13 +22,13 @@ const HINT_SECONDS = 6;
 const NEAR = 320;
 
 /** What cannot wait. */
-function urgent(state: HouseState): string | null {
+function urgent(state: HouseState, words: Words): string | null {
   const { mode } = state.player;
   if (mode === 'dead') return null;
   if (mode === 'carried') return 'Falling? Hold Up to grab a ladder';
   if (state.enemies.some((e) => e.kind === 'bat' && isComing(state, e))) {
     if (mode === 'ladder') return 'Bat! Get off the ladder';
-    return state.wiring ? 'Bat! Let go of Wire and duck' : 'Bat! Duck';
+    return state.wiring ? words.batWhileWiring : 'Bat! Duck';
   }
   return webHolding(state) ? 'Web! Tap Left and Right in turn' : null;
 }
@@ -46,7 +46,7 @@ function message(state: HouseState, words: Words): string {
   if (corridor.live) return 'This corridor is live';
   if (state.enemies.some((e) => e.mode === 'chewing')) return 'Vermin are chewing a connection!';
   const socket = reachableSocket(state);
-  if (socket) return words.socket[socket.side];
+  if (socket) return (!state.wiring && !player.ducking && words.socketFirst) || words.socket[socket.side];
   const { laid, sockets } = corridor;
   const cable = Math.floor((100 * laid.filter(Boolean).length) / laid.length);
   return `Cable ${cable}%   Sockets ${sockets.filter((s) => s.connected).length}/${sockets.length}`;
@@ -77,7 +77,7 @@ export function createHouseStatus() {
       const { corridors, def } = state;
       number.text = `House ${def.number}`;
       live.text = `Live ${corridors.filter((c) => c.live).length}/${corridors.length}`;
-      return urgent(state) ?? news ?? enemyHint(state, seconds) ?? message(state, words);
+      return urgent(state, words) ?? news ?? enemyHint(state, seconds) ?? message(state, words);
     },
   };
 }

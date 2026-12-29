@@ -31,6 +31,8 @@ Lay cable along each corridor between the two live mains, and connect every sock
 | Pause | Esc or P | Start |
 | Full screen, mute | F, M | |
 
+On a phone, hold it sideways: a stick for the left thumb, Jump and Pause at the right, and a switch that lays cable for as long as it is on. With Cable on, Down and Up connect sockets.
+
 "How to play" in the menu shows every enemy and what helps against it. If the game does not run smoothly, choose Settings > Graphics: Low.
 
 Settings, the furthest house reached and the best scores are kept in the browser.
@@ -65,7 +67,7 @@ src/sim/      the game itself: pure, 120 steps per second, seeded chance; knows 
 src/data/     the eight houses
 src/render/   draws the state (PixiJS)
 src/audio/    makes sounds and music from events and state (WebAudio)
-src/input/    keyboard, gamepad and mouse
+src/input/    keyboard, gamepad, touch and mouse
 src/ui/       contents and behaviour of the menus
 tests/        unit tests and scripted players
 e2e/          browser tests
@@ -77,7 +79,7 @@ The rule that holds it together: `src/sim` never imports anything from outside i
 
 ## Documents
 
-[SPEC](docs/SPEC.md) (overview) · [ENEMIES](docs/ENEMIES.md) · [SEWER](docs/SEWER.md) · [GAME](docs/GAME.md) (battery, last houses, ending) · [ART](docs/ART.md) · [MENUS](docs/MENUS.md) · [SOUND](docs/SOUND.md) · [POLISH](docs/POLISH.md)
+[SPEC](docs/SPEC.md) (overview) · [ENEMIES](docs/ENEMIES.md) · [SEWER](docs/SEWER.md) · [GAME](docs/GAME.md) (battery, last houses, ending) · [ART](docs/ART.md) · [MENUS](docs/MENUS.md) · [SOUND](docs/SOUND.md) · [TOUCH](docs/TOUCH.md) · [POLISH](docs/POLISH.md)
 
 ## Contributing
 

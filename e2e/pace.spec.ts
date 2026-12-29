@@ -9,7 +9,7 @@ test.describe('on a 4K screen', () => {
 
   test('Graphics: Low draws no more pixels than FullHD has, and High all of them again', async ({ page }) => {
     const errors = await open(page, '/?house=1&fps');
-    const line = page.locator('div');
+    const line = page.locator('#pace');
     await expect(line).toContainText('3840x2160 | Graphics: High');
     expect(await size(page)).toBe('3840x2160 on 3840');
     await pass(page, 0.1);
@@ -34,7 +34,7 @@ test.describe('on a small screen', () => {
 
   test('a slow game gives a hint once', async ({ page }) => {
     const errors = await open(page);
-    expect(await page.locator('div').count()).toBe(0);
+    expect(await page.locator('#pace').count()).toBe(0);
     await pass(page, 4);
     await page.keyboard.press('Escape');
     await pass(page, 12);

@@ -58,6 +58,9 @@ They take effect at once, also in a game that is paused. `?quality=low` in the a
 - Several gamepads: each one works.
 - A browser shows a gamepad only after a button has been pressed; nothing needs to be done about that.
 
+## Touch
+The controls on a touch screen, and what they change in the words: [TOUCH.md](TOUCH.md).
+
 ## Structure
 - `src/input/`: keyboard and gamepad each give an `Input`, which are joined; the same goes for menu commands (up, down, left, right, confirm, back, pause). Pure mapping functions, tested without a browser.
 - `src/ui/`: what the menus contain and how they react is plain data and functions, tested without a screen. Drawing is separate.

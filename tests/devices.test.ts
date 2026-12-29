@@ -48,3 +48,36 @@ describe('a key that closes a menu', () => {
     expect(devices.read()).toEqual(noInput);
   });
 });
+
+describe('the device in use', () => {
+  function attach(isCoarse = false) {
+    const target = Object.assign(new EventTarget(), { navigator: {}, matchMedia: () => ({ matches: isCoarse }) }) as unknown as Window;
+    const source = { read: () => ({ ...noInput, wire: true }) };
+    const devices = attachDevices(target, { command() {}, unplugged() {} }, source);
+    const tell = (type: string, parts: object) => void target.dispatchEvent(Object.assign(new Event(type), parts));
+    return { devices, tell };
+  }
+
+  it('is the one that was used last', () => {
+    const { devices, tell } = attach();
+    expect(devices.device()).toBe('keyboard');
+    tell('pointerdown', { pointerType: 'mouse' });
+    expect(devices.device()).toBe('keyboard');
+    tell('pointerdown', { pointerType: 'touch' });
+    expect(devices.device()).toBe('touch');
+    devices.update(0.1);
+    expect(devices.device()).toBe('touch');
+    tell('keydown', { code: 'ArrowLeft' });
+    expect(devices.device()).toBe('keyboard');
+  });
+
+  it('is touch at first where a finger is what one points with', () => {
+    expect(attach(true).devices.device()).toBe('touch');
+  });
+
+  it('may have a switch, which goes on after a menu', () => {
+    const { devices } = attach();
+    devices.letGo();
+    expect(devices.read()).toEqual({ ...noInput, wire: true });
+  });
+});

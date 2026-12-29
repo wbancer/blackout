@@ -15,6 +15,7 @@ function graphicsCard(gl: WebGL2RenderingContext): string {
 /** A small line at the lower left that says how fast the game runs, and on what: to be read out, or to send a picture of. */
 export function showPace({ ticker, canvas, renderer }: Application, quality: () => Quality): void {
   const line = document.createElement('div');
+  line.id = 'pace';
   line.style.cssText = STYLE;
   document.body.append(line);
   const card = graphicsCard((renderer as WebGLRenderer).gl as WebGL2RenderingContext);

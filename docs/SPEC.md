@@ -69,6 +69,8 @@ Exact numbers, the last houses and the ending: [GAME.md](GAME.md).
 | Wire (hold) | Shift or X | X / right trigger |
 | Pause / fullscreen / mute | Esc or P / F / M | Start, -, - |
 
+On a touch screen: a stick, Jump, a switch for Wire, and Pause ([TOUCH.md](TOUCH.md)).
+
 Modern feel: variable jump height, short coyote time and jump buffering, snap to sockets and ladders.
 
 ### Look and sound
@@ -99,7 +101,7 @@ src/
   data/houses.ts        the 8 houses: rooms, sockets, enemies, palette
   render/   app (scaling, camera), lighting, house, sewer, actors/*, hud, effects
   audio/    what is to be heard, recipes, tunes, mixer
-  input/    keyboard, gamepad → one Input object
+  input/    keyboard, gamepad, touch → one Input object
   ui/       contents and behaviour of the menus
   main.ts   ties it all together
 tests/      sim unit tests;  e2e/  Playwright smoke and screenshots
@@ -130,4 +132,4 @@ In nine steps, each with failing tests first. The other documents belong to them
 
 ## Not included
 
-Famicom extras (city backdrops, thieves, power-ups), multiplayer, touch controls, level editor, desktop installer.
+Famicom extras (city backdrops, thieves, power-ups), multiplayer, level editor, desktop installer.

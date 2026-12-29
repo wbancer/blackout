@@ -7,6 +7,8 @@ import { attachFullscreen } from './fullscreen';
 import { attachDevices } from './input/devices';
 import { onHotkey } from './input/hotkey';
 import { attachPointer } from './input/pointer';
+import { createTouch } from './input/touch';
+import { createTouchWire } from './input/touch-wire';
 import { createMenus } from './menus';
 import { createSlowWatch } from './pace';
 import { createPlay } from './play';
@@ -15,6 +17,7 @@ import { createMutedSign } from './render/muted-sign';
 import { showPace } from './render/pace-line';
 import { createSlowHint } from './render/slow-hint';
 import { createTitleScene } from './render/title-scene';
+import { createTouchControls } from './render/touch-controls';
 import { openSave } from './save';
 import { attachSourceLink } from './source-link';
 import { MENUS, type Action } from './ui/menu';
@@ -38,14 +41,25 @@ const sound = createSound(() => openOutput(library), settings);
 /** Not every key counts for the browser: Esc does not. */
 const unlock = () => (navigator.userActivation?.hasBeenActive ?? true) && sound.unlock();
 // Before anything else reacts to them. A gamepad gives commands only.
-for (const type of ['keydown', 'pointerdown', 'click'] as const) window.addEventListener(type, unlock, true);
-const devices = attachDevices(window, {
-  command(command) {
-    unlock();
-    menus.command(command);
+for (const type of ['keydown', 'pointerdown', 'pointerup', 'click'] as const) window.addEventListener(type, unlock, true);
+const [touch, touchWire] = [createTouch(), createTouchWire()];
+const stage = () => play.state?.stage;
+const devices = attachDevices(
+  window,
+  {
+    command(command) {
+      unlock();
+      menus.command(command);
+    },
+    unplugged: () => menus.interrupt(),
   },
-  unplugged: () => menus.interrupt(),
+  { read: () => touchWire.apply(touch.read(), stage()) },
+);
+const touchControls = createTouchControls(touch, {
+  cable: () => touchWire.toggle(stage()),
+  pause: () => menus.command('escape'),
 });
+document.body.append(touchControls.view);
 const fullscreen = attachFullscreen(() => menus.interrupt());
 const play = createPlay(app.renderer, save, devices.read, sound.hear);
 play.use(settings);
@@ -147,6 +161,7 @@ app.ticker.add((ticker) => {
   // Under the menus of the title there is no game that could stand still.
   sound.update(play.state, isPaused && play.state !== null, seconds);
   menus.update(device, seconds);
+  touchControls.update(device === 'touch' && menus.menu.length === 0 ? play.state : null, touchWire.isOn(stage()));
   sourceLink.show(menus.menu.at(-1)?.screen === 'title');
   if (settings.quality === 'high' && !save.data.wasHinted && isSlow(isPaused ? null : play.scene, seconds)) {
     save.change({ wasHinted: true });

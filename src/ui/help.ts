@@ -17,7 +17,7 @@ export const HELP: readonly { title: string; cards: readonly HelpCard[] }[] = [
   {
     title: 'the houses',
     cards: [
-      { picture: 'cable', text: ({ wire }) => `Hold ${wire} and walk to lay cable` },
+      { picture: 'cable', text: ({ toLay }) => `${toLay} and walk to lay cable` },
       { picture: 'socket', text: ({ wire }) => `${wire} + Up or Down: connect each socket` },
       { picture: 'live', text: () => 'All connected: it is live and zaps vermin' },
       { picture: 'tv', text: () => 'A TV walks off: catch it for an extra life' },
