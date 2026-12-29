@@ -16,6 +16,7 @@ import { showPace } from './render/pace-line';
 import { createSlowHint } from './render/slow-hint';
 import { createTitleScene } from './render/title-scene';
 import { openSave } from './save';
+import { attachSourceLink } from './source-link';
 import { MENUS, type Action } from './ui/menu';
 import { WORDS } from './ui/words';
 
@@ -96,6 +97,7 @@ const pointer = attachPointer(app.canvas, {
   click: menus.click,
 });
 pointer.show(false);
+const sourceLink = attachSourceLink(document.querySelector<HTMLElement>('#source')!);
 window.addEventListener('blur', menus.interrupt);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) menus.interrupt();
@@ -145,6 +147,7 @@ app.ticker.add((ticker) => {
   // Under the menus of the title there is no game that could stand still.
   sound.update(play.state, isPaused && play.state !== null, seconds);
   menus.update(device, seconds);
+  sourceLink.show(menus.menu.at(-1)?.screen === 'title');
   if (settings.quality === 'high' && !save.data.wasHinted && isSlow(isPaused ? null : play.scene, seconds)) {
     save.change({ wasHinted: true });
     slowHint.show();

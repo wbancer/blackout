@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Blackout</title>
-    <meta name="description" content="A platform game in the browser: lay cables in dark houses, bring them back to life, and mind the rats, the current and the crocodiles." />
+    <meta name="description" content="A free, open source platform game in the browser: lay cables in dark houses, bring them back to life, and mind the rats, the current and the crocodiles." />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <style>
       html,
@@ -24,9 +24,25 @@
       canvas {
         display: block;
       }
+      /* At the upper right of the picture, wherever the letterbox puts that. --unit: one unit of the world. */
+      #source {
+        --unit: min(100vw / 1920, 100vh / 1080);
+        position: fixed;
+        z-index: 1;
+        top: calc((100vh - 1080 * var(--unit)) / 2 + 32 * var(--unit));
+        right: calc((100vw - 1920 * var(--unit)) / 2 + 40 * var(--unit));
+        color: #f6ead2;
+        font-size: max(12px, 28 * var(--unit));
+        text-underline-offset: 0.25em;
+      }
+      #source:hover,
+      #source:focus-visible {
+        color: #fff;
+      }
     </style>
   </head>
   <body>
+    <a id="source" href="https://github.com/wbancer/blackout" target="_blank" rel="noopener">Free and open source: see the code on GitHub</a>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -23,6 +23,7 @@ Title ─ Play ─────────────► game ─ Esc / Start �
 ## Look
 - Drawn in the world like all else, sharp at 4K, legible from the sofa: no text below 28 units except notes, which have at least 22.
 - **Title:** night over the city, and the brick building of the original with the neon sign BLACKOUT on its roof. The letters come on one by one with a flicker, windows of the city light up. The electrician stands on the roof and looks around. The menu stands clear of all that. It shares its parts with the game over screen, whose lights go out.
+- **Source code:** at the upper right of the title, and only there, a line says that the game is free and open source. It is a real link to GitHub in `index.html`, not drawn in the world, and opens in a new tab. Tab and Enter reach it as well.
 - **Entries:** a plain column. The chosen one is marked by a live cable to its left and brighter text, not by colour alone. Amber and magenta as in the game.
 - **How to play:** one page, pictures rather than words: the actual drawings of the game (cable, sockets, live corridor, exit; what each enemy does and what helps against it; sewer, key, raft), each with one short line. Two pages if one gets crowded.
 - Notes at the bottom tell the keys for the device in use.

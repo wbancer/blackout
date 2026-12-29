@@ -84,6 +84,36 @@ test('the title starts a game, and a pause keeps everything as it is', async ({ 
   expect(errors).toEqual([]);
 });
 
+test('the title says that the game is open source, with a link to GitHub', async ({ page, context }) => {
+  // No test depends on the network.
+  await context.route('https://github.com/**', (route) => route.fulfill({ body: 'GitHub' }));
+  const errors = await open(page, '/');
+  await pass(page, 1);
+  const link = page.getByRole('link', { name: /open source.*GitHub/i });
+  await expect(link).toBeVisible();
+  await page.screenshot({ path: 'test-results/shots/114-source-link.png' });
+
+  const follow = async (act: () => Promise<void>) => {
+    const [opened] = await Promise.all([context.waitForEvent('page'), act()]);
+    await expect(opened).toHaveURL('https://github.com/wbancer/blackout');
+    await opened.close();
+    await pass(page, FRAME);
+    expect(await menu(page)).toBe('title 0');
+  };
+  await follow(() => link.click());
+  // Enter follows the link while it has the focus, and does not start the game.
+  await link.focus();
+  await follow(() => page.keyboard.press('Enter'));
+
+  await press(page, 'ArrowDown', 'Space');
+  expect(await menu(page)).toBe('help 0');
+  await expect(link).toBeHidden();
+  await press(page, 'Escape', 'ArrowUp', 'Enter');
+  expect(await menu(page)).toBeNull();
+  await expect(link).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 /** In how many ways the left ladder is seen while a corridor goes live. */
 async function looksWhileGoingLive(page: Page, corridor: number) {
   await wire(page, [corridor]);
